@@ -5,7 +5,7 @@
 
 ## Beschreibung
 
-Du siehst auf einen Blick, wie es um deine Marken am Rohr steht: in der Garage für den gewählten Panzer und im Gefecht live.
+Deine Marken am Rohr auf einen Blick: in der Garage für den gewählten Panzer und im Gefecht live.
 
 **In der Garage** (ab Stufe V)
 
