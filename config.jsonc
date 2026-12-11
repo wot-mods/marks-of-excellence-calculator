@@ -15,8 +15,8 @@
     // Name of the key in the client's Keys that hides and shows the cards. An unknown name falls
     // back to KEY_NUMPAD3.
     "infoKey": "KEY_NUMPAD3",
-    // Application ID from the Wargaming Developer Room (type Mobile), encoded: ROT47, then Base64
-    // (see AGENTS.md). Empty: no network access.
+    // Application ID from the Wargaming Developer Room (type Mobile), encoded: ROT47, then Base64.
+    // Empty: no network access.
     "applicationId": "YOUR_APPLICATION_ID",
     // Up to 8 addresses for the thresholds (wot/tanks/mastery of the Wargaming.net Public API),
     // tried in order. {realm} becomes eu, com or asia, {applicationId} the decoded ID. An empty

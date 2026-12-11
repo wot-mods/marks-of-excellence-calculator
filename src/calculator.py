@@ -56,7 +56,7 @@ def predict_average(average, battle):
 
 
 def battle_value(sums):
-    return sums['damage'] - sums['team'] + max(sums['radio'], sums['track'], sums['stun'])
+    return sums['damage'] + max(sums['radio'], sums['track'], sums['stun'])
 
 
 def next_mark(rating):

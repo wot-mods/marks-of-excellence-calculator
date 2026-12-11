@@ -3,6 +3,11 @@
 All notable changes to Marks of Excellence Calculator are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.0.2] - 2026-12-11
+
+### Fixed
+- The live forecast no longer subtracts damage to allies, which could only lower it by mistake.
+
 ## [1.0.1] - 2026-12-11
 
 ### Changed

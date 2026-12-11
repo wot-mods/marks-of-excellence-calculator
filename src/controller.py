@@ -22,9 +22,6 @@ class Controller(object):
         self.active = False
         self.pending = None
         self.vehicle = None
-        self.team = None
-        self.own_id = None
-        self.arena_dp = None
         self.sums = None
         # Garage values per intCD, taken in the garage and read again in battle.
         self.snapshots = {}
@@ -363,27 +360,21 @@ class Controller(object):
             if BattleReplay.isPlaying():
                 _log('info', 'Battle inactive: replay')
                 return
-            player = BigWorld.player()
-            arena = player.arena
+            arena = BigWorld.player().arena
             if arena.guiType not in (ARENA_GUI_TYPE.RANDOM, ARENA_GUI_TYPE.MAPBOX):
                 _log('info', 'Battle inactive: arena type %s' % arena.guiType)
                 return
             provider = dependency.instance(IBattleSessionProvider)
-            self.arena_dp = provider.getArenaDP()
-            info = self.arena_dp.getVehicleInfo()
+            info = provider.getArenaDP().getVehicleInfo()
             if info.vehicleType.level < MIN_LEVEL:
                 _log('info', 'Battle inactive: tier %s' % info.vehicleType.level)
                 return
             self.vehicle = info.vehicleType.compactDescr
-            self.team = info.team
-            self.own_id = player.playerVehicleID
-            self.sums = dict.fromkeys(('damage', 'team', 'radio', 'track', 'stun'), 0)
+            self.sums = dict.fromkeys(('damage', 'radio', 'track', 'stun'), 0)
             # The client forwards battle events here only while the own vehicle is observed.
-            for event, listener in ((provider.shared.feedback.onPlayerFeedbackReceived,
-                                     self.on_feedback),
-                                    (arena.onVehicleHealthChanged, self.on_health)):
-                event += listener
-                self.battle_events.append((event, listener))
+            feedback = provider.shared.feedback.onPlayerFeedbackReceived
+            feedback += self.on_feedback
+            self.battle_events.append((feedback, self.on_feedback))
             self.active = True
             _log('info', 'Battle active: vehicle %s, garage values %s, thresholds %s'
                  % (self.vehicle, self.vehicle in self.snapshots, self.vehicle in self.limits))
@@ -431,18 +422,6 @@ class Controller(object):
                 changed = True
             if changed:
                 self.schedule()
-        except Exception as exc:
-            self.stop()
-            _warn(exc)
-
-    def on_health(self, vehicle_id, attacker_id, damage, *args):
-        try:
-            if attacker_id != self.own_id or vehicle_id == attacker_id:
-                return
-            if self.arena_dp.getVehicleInfo(vehicle_id).team != self.team:
-                return
-            self.sums['team'] += max(0, damage)
-            self.schedule()
         except Exception as exc:
             self.stop()
             _warn(exc)

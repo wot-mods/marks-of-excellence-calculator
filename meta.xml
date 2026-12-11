@@ -1,6 +1,6 @@
 <root>
     <id>marks-of-excellence-calculator</id>
-    <version>1.0.1</version>
+    <version>1.0.2</version>
     <name>Marks of Excellence Calculator</name>
     <description>Live estimate of the marks of excellence rating in battle and the current values of the selected vehicle in the garage.</description>
     <wgClientSeries>2.4.2</wgClientSeries>

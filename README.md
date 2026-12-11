@@ -18,7 +18,7 @@ Deine Marken am Rohr auf einen Blick: in der Garage für den gewählten Panzer u
 **Im Gefecht** (Zufallsgefecht und Mapbox, ab Stufe V)
 
 - Live-Prognose deines Prozentwerts nach dem Gefecht, mit der Änderung und einem Balken für das laufende Prozent
-- Zählt deinen Schaden, zieht Schaden an Verbündeten ab und rechnet deinen höchsten Assist dazu (Aufklärung, Ketten oder Betäubung)
+- Zählt deinen Schaden und rechnet deinen höchsten Assist dazu (Aufklärung, Ketten oder Betäubung)
 - Aktualisiert sich höchstens einmal pro Sekunde
 - Steht neben der Minimap und folgt ihrer Größe
 
@@ -93,7 +93,7 @@ Your marks of excellence at a glance: in the garage for the vehicle you picked, 
 **In battle** (Random Battles and Mapbox, tier V and up)
 
 - Live forecast of your percentage after the battle, with the change and a bar for the current percent
-- Counts your damage, subtracts damage to allies and adds your highest assist (spotting, tracking or stun)
+- Counts your damage and adds your highest assist (spotting, tracking or stun)
 - Updates at most once per second
 - Sits beside the minimap and follows its size
 
@@ -168,7 +168,7 @@ Update: swap the old `.wotmod` for the new one. Want it gone? Just delete the `.
 **В бою** (случайные бои и Mapbox, техника V уровня и выше)
 
 - Прогноз твоего процента после боя в реальном времени, с изменением и полосой текущего процента
-- Считает твой урон, вычитает урон союзникам и добавляет твою наибольшую помощь (разведка, сбитие гусениц или оглушение)
+- Считает твой урон и добавляет твою наибольшую помощь (разведка, сбитие гусениц или оглушение)
 - Обновляется не чаще раза в секунду
 - Стоит рядом с миникартой и подстраивается под её размер
 
