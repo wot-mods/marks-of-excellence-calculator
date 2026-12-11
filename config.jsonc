@@ -1,0 +1,29 @@
+{
+    // The first five keys are start values: what is set in the game (dragged places, the
+    // settings behind the wheel) is kept in display.json and takes precedence.
+    // Garage card: its right edge and vertical middle as [x, y], shares of the screen's width
+    // and height from 0.0 to 1.0. The card lies left of that point.
+    "garagePosition": [0.81, 0.57],
+    // Battle card: the same as [x, y], or null for bottom left of the minimap, following its size.
+    "battlePosition": null,
+    // Transparency of both cards in percent, 0 (opaque) to 70. The settings offer steps of 10.
+    "transparency": 10,
+    // Garage card: true = always open, false = starts folded and a click folds or unfolds it.
+    "garageAlwaysOpen": false,
+    // Look of both cards: "classic" (square, with the client's colours and fonts) or "modern".
+    "theme": "classic",
+    // Name of the key in the client's Keys that hides and shows the cards. An unknown name falls
+    // back to KEY_NUMPAD3.
+    "infoKey": "KEY_NUMPAD3",
+    // Application ID from the Wargaming Developer Room (type Mobile), encoded: ROT47, then Base64
+    // (see AGENTS.md). Empty: no network access.
+    "applicationId": "YOUR_APPLICATION_ID",
+    // Up to 8 addresses for the thresholds (wot/tanks/mastery of the Wargaming.net Public API),
+    // tried in order. {realm} becomes eu, com or asia, {applicationId} the decoded ID. An empty
+    // list [] turns off all network access.
+    "thresholdUrls": [
+        "https://api.worldoftanks.{realm}/wot/tanks/mastery/?application_id={applicationId}&distribution=damage&percentile=20,40,55,65,75,85,95,100"
+    ],
+    // Log level: "error" logs only errors, "info" also the fetch, battle start and display.
+    "logLevel": "error"
+}
