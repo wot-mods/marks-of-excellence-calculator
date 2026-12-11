@@ -1,7 +1,17 @@
 # Marks of Excellence Calculator
 
+![Marks of Excellence Calculator](screenshots/mod-publication/cover-image.png)
+
 <details open>
 <summary>Deutsch</summary>
+
+## Installation
+
+1. Schließ World of Tanks.
+2. Kopier die neueste `marks-of-excellence-calculator.<Version>.wotmod` aus dem Ordner [mods](../) nach `World_of_Tanks\mods\<Spielversion>\`. Das ist der Ordner mit der Nummer deiner Spielversion.
+3. Starte das Spiel. In der Garage meldet sich der Mod kurz, dann weißt du, dass er läuft. Passt deine Spielversion nicht, bleibt er aus.
+
+Update: Ersetz die alte `.wotmod` durch die neue. Soll er wieder weg? Lösch einfach die `.wotmod`. Deine Positionen und Einstellungen liegen in `World_of_Tanks\mods\configs\marks-of-excellence-calculator\`, den Ordner kannst du mitlöschen.
 
 ## Beschreibung
 
@@ -51,17 +61,7 @@ Der Mod holt die Grenzwerte aus der Wargaming.net Public API (wot/tanks/mastery)
 
 Die Card spricht Deutsch oder Englisch, je nach Sprache deines Spiels. Schrift des Themes „Modern“: Inter (SIL Open Font License 1.1).
 
-## Installation
-
-1. Schließ World of Tanks.
-2. Kopier die neueste `marks-of-excellence-calculator.<Version>.wotmod` von der [Releases-Seite](https://github.com/wot-mods/marks-of-excellence-calculator/releases/latest) nach `World_of_Tanks\mods\<Spielversion>\`. Das ist der Ordner mit der Nummer deiner Spielversion.
-3. Starte das Spiel. In der Garage meldet sich der Mod kurz, dann weißt du, dass er läuft. Passt deine Spielversion nicht, bleibt er aus.
-
-Update: Ersetz die alte `.wotmod` durch die neue. Soll er wieder weg? Lösch einfach die `.wotmod`. Deine Positionen und Einstellungen liegen in `World_of_Tanks\mods\configs\marks-of-excellence-calculator\`, den Ordner kannst du mitlöschen.
-
 ## Screenshots
-
-![Garagen- und Gefechts-Card im Theme „Klassik“](screenshots/mod-publication/cover-image.png)
 
 ![Garagen-Card in „Klassik“, zugeklappt](screenshots/mod-publication/classic-theme_compact.png)
 
@@ -77,6 +77,14 @@ Update: Ersetz die alte `.wotmod` durch die neue. Soll er wieder weg? Lösch ein
 
 <details>
 <summary>English</summary>
+
+## Installation
+
+1. Close World of Tanks.
+2. Copy the newest `marks-of-excellence-calculator.<version>.wotmod` from the [mods](../) folder into `World_of_Tanks\mods\<game version>\`. That's the folder named after your game version.
+3. Start the game. The mod says hi with a short message in the garage, so you know it's running. If your game version doesn't match, it stays off.
+
+Update: swap the old `.wotmod` for the new one. Want it gone? Just delete the `.wotmod`. Your positions and settings live in `World_of_Tanks\mods\configs\marks-of-excellence-calculator\`, you can delete that folder too.
 
 ## Description
 
@@ -126,17 +134,7 @@ The mod gets the thresholds from the Wargaming.net Public API (wot/tanks/mastery
 
 The card speaks English or German, depending on your game's language. Font of the theme "Modern": Inter (SIL Open Font License 1.1).
 
-## Installation
-
-1. Close World of Tanks.
-2. Copy the newest `marks-of-excellence-calculator.<version>.wotmod` from the [Releases page](https://github.com/wot-mods/marks-of-excellence-calculator/releases/latest) into `World_of_Tanks\mods\<game version>\`. That's the folder named after your game version.
-3. Start the game. The mod says hi with a short message in the garage, so you know it's running. If your game version doesn't match, it stays off.
-
-Update: swap the old `.wotmod` for the new one. Want it gone? Just delete the `.wotmod`. Your positions and settings live in `World_of_Tanks\mods\configs\marks-of-excellence-calculator\`, you can delete that folder too.
-
 ## Screenshots
-
-![Garage and battle card in the theme "Classic"](screenshots/mod-publication/cover-image.png)
 
 ![Garage card in "Classic", folded](screenshots/mod-publication/classic-theme_compact.png)
 
@@ -152,6 +150,14 @@ Update: swap the old `.wotmod` for the new one. Want it gone? Just delete the `.
 
 <details>
 <summary>Русский</summary>
+
+## Установка
+
+1. Закрой World of Tanks.
+2. Скопируй самый новый файл `marks-of-excellence-calculator.<версия>.wotmod` из папки [mods](../) в папку `World_of_Tanks\mods\<версия игры>\`. Это папка с номером твоей версии игры.
+3. Запусти игру. В ангаре появится короткое сообщение от мода: значит, он работает. Если версия игры не подходит, мод не включится.
+
+Обновление: замени старый файл `.wotmod` новым. Хочешь убрать мод? Просто удали файл `.wotmod`. Твои позиции и настройки лежат в папке `World_of_Tanks\mods\configs\marks-of-excellence-calculator\`, её тоже можешь удалить.
 
 ## Описание
 
@@ -201,17 +207,7 @@ Update: swap the old `.wotmod` for the new one. Want it gone? Just delete the `.
 
 Карточка говорит по-английски или по-немецки, в зависимости от языка игры. Шрифт темы «Модерн»: Inter (SIL Open Font License 1.1).
 
-## Установка
-
-1. Закрой World of Tanks.
-2. Скопируй самый новый файл `marks-of-excellence-calculator.<версия>.wotmod` со [страницы релизов](https://github.com/wot-mods/marks-of-excellence-calculator/releases/latest) в папку `World_of_Tanks\mods\<версия игры>\`. Это папка с номером твоей версии игры.
-3. Запусти игру. В ангаре появится короткое сообщение от мода: значит, он работает. Если версия игры не подходит, мод не включится.
-
-Обновление: замени старый файл `.wotmod` новым. Хочешь убрать мод? Просто удали файл `.wotmod`. Твои позиции и настройки лежат в папке `World_of_Tanks\mods\configs\marks-of-excellence-calculator\`, её тоже можешь удалить.
-
 ## Скриншоты
-
-![Карточки ангара и боя в теме «Классика»](screenshots/mod-publication/cover-image.png)
 
 ![Карточка ангара в «Классике», свёрнута](screenshots/mod-publication/classic-theme_compact.png)
 
