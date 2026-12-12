@@ -63,15 +63,11 @@ Die Card spricht Deutsch oder Englisch, je nach Sprache deines Spiels. Schrift d
 
 ## Screenshots
 
-![Garagen-Card in „Klassik“, zugeklappt](screenshots/mod-publication/classic-theme_compact.png)
-
-![Garagen-Card in „Klassik“, aufgeklappt](screenshots/mod-publication/classic-theme_expanded.png)
-
-![Garagen-Card in „Modern“, zugeklappt](screenshots/mod-publication/modern-theme_compact.png)
-
-![Garagen-Card in „Modern“, aufgeklappt](screenshots/mod-publication/modern-theme_expanded.png)
-
-![Die Einstellungen hinter dem Zahnrad](screenshots/mod-publication/settings.png)
+| Klassik | Modern |
+|:---:|:---:|
+| **Zugeklappt**<br>![Garagen-Card in „Klassik“, zugeklappt](screenshots/mod-publication/classic-theme_compact.png) | **Zugeklappt**<br>![Garagen-Card in „Modern“, zugeklappt](screenshots/mod-publication/modern-theme_compact.png) |
+| **Aufgeklappt**<br>![Garagen-Card in „Klassik“, aufgeklappt](screenshots/mod-publication/classic-theme_expanded.png) | **Aufgeklappt**<br>![Garagen-Card in „Modern“, aufgeklappt](screenshots/mod-publication/modern-theme_expanded.png) |
+| **Einstellungen**<br>![Einstellungen der Garagen-Card in „Klassik“](screenshots/mod-publication/classic-theme_settings.png) | **Einstellungen**<br>![Einstellungen der Garagen-Card in „Modern“](screenshots/mod-publication/modern-theme_settings.png) |
 
 </details>
 
@@ -136,15 +132,11 @@ The card speaks English or German, depending on your game's language. Font of th
 
 ## Screenshots
 
-![Garage card in "Classic", folded](screenshots/mod-publication/classic-theme_compact.png)
-
-![Garage card in "Classic", open](screenshots/mod-publication/classic-theme_expanded.png)
-
-![Garage card in "Modern", folded](screenshots/mod-publication/modern-theme_compact.png)
-
-![Garage card in "Modern", open](screenshots/mod-publication/modern-theme_expanded.png)
-
-![The settings behind the gear](screenshots/mod-publication/settings.png)
+| Classic | Modern |
+|:---:|:---:|
+| **Folded**<br>![Garage card in "Classic", folded](screenshots/mod-publication/classic-theme_compact.png) | **Folded**<br>![Garage card in "Modern", folded](screenshots/mod-publication/modern-theme_compact.png) |
+| **Open**<br>![Garage card in "Classic", open](screenshots/mod-publication/classic-theme_expanded.png) | **Open**<br>![Garage card in "Modern", open](screenshots/mod-publication/modern-theme_expanded.png) |
+| **Settings**<br>![Settings of the garage card in "Classic"](screenshots/mod-publication/classic-theme_settings.png) | **Settings**<br>![Settings of the garage card in "Modern"](screenshots/mod-publication/modern-theme_settings.png) |
 
 </details>
 
@@ -209,14 +201,10 @@ The card speaks English or German, depending on your game's language. Font of th
 
 ## Скриншоты
 
-![Карточка ангара в «Классике», свёрнута](screenshots/mod-publication/classic-theme_compact.png)
-
-![Карточка ангара в «Классике», развёрнута](screenshots/mod-publication/classic-theme_expanded.png)
-
-![Карточка ангара в «Модерне», свёрнута](screenshots/mod-publication/modern-theme_compact.png)
-
-![Карточка ангара в «Модерне», развёрнута](screenshots/mod-publication/modern-theme_expanded.png)
-
-![Настройки за шестерёнкой](screenshots/mod-publication/settings.png)
+| Классика | Модерн |
+|:---:|:---:|
+| **Свёрнута**<br>![Карточка ангара в теме «Классика», свёрнута](screenshots/mod-publication/classic-theme_compact.png) | **Свёрнута**<br>![Карточка ангара в теме «Модерн», свёрнута](screenshots/mod-publication/modern-theme_compact.png) |
+| **Развёрнута**<br>![Карточка ангара в теме «Классика», развёрнута](screenshots/mod-publication/classic-theme_expanded.png) | **Развёрнута**<br>![Карточка ангара в теме «Модерн», развёрнута](screenshots/mod-publication/modern-theme_expanded.png) |
+| **Настройки**<br>![Настройки карточки ангара в теме «Классика»](screenshots/mod-publication/classic-theme_settings.png) | **Настройки**<br>![Настройки карточки ангара в теме «Модерн»](screenshots/mod-publication/modern-theme_settings.png) |
 
 </details>
