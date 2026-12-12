@@ -8,7 +8,7 @@
 ## Installation
 
 1. Schließ World of Tanks.
-2. Kopier die neueste `marks-of-excellence-calculator.<Version>.wotmod` aus dem Ordner [mods](../) nach `World_of_Tanks\mods\<Spielversion>\`. Das ist der Ordner mit der Nummer deiner Spielversion.
+2. Lade die neueste `marks-of-excellence-calculator.<Version>.wotmod` von der [Releases-Seite](https://github.com/wot-mods/marks-of-excellence-calculator/releases) herunter und kopier sie nach `World_of_Tanks\mods\<Spielversion>\`. Das ist der Ordner mit der Nummer deiner Spielversion.
 3. Starte das Spiel. In der Garage meldet sich der Mod kurz, dann weißt du, dass er läuft. Passt deine Spielversion nicht, bleibt er aus.
 
 Update: Ersetz die alte `.wotmod` durch die neue. Soll er wieder weg? Lösch einfach die `.wotmod`. Deine Positionen und Einstellungen liegen in `World_of_Tanks\mods\configs\marks-of-excellence-calculator\`, den Ordner kannst du mitlöschen.
@@ -81,7 +81,7 @@ Die Card spricht Deutsch oder Englisch, je nach Sprache deines Spiels. Schrift d
 ## Installation
 
 1. Close World of Tanks.
-2. Copy the newest `marks-of-excellence-calculator.<version>.wotmod` from the [mods](../) folder into `World_of_Tanks\mods\<game version>\`. That's the folder named after your game version.
+2. Download the newest `marks-of-excellence-calculator.<version>.wotmod` from the [releases page](https://github.com/wot-mods/marks-of-excellence-calculator/releases) and copy it into `World_of_Tanks\mods\<game version>\`. That's the folder named after your game version.
 3. Start the game. The mod says hi with a short message in the garage, so you know it's running. If your game version doesn't match, it stays off.
 
 Update: swap the old `.wotmod` for the new one. Want it gone? Just delete the `.wotmod`. Your positions and settings live in `World_of_Tanks\mods\configs\marks-of-excellence-calculator\`, you can delete that folder too.
@@ -154,7 +154,7 @@ The card speaks English or German, depending on your game's language. Font of th
 ## Установка
 
 1. Закрой World of Tanks.
-2. Скопируй самый новый файл `marks-of-excellence-calculator.<версия>.wotmod` из папки [mods](../) в папку `World_of_Tanks\mods\<версия игры>\`. Это папка с номером твоей версии игры.
+2. Скачай самый новый файл `marks-of-excellence-calculator.<версия>.wotmod` со [страницы релизов](https://github.com/wot-mods/marks-of-excellence-calculator/releases) и скопируй его в папку `World_of_Tanks\mods\<версия игры>\`. Это папка с номером твоей версии игры.
 3. Запусти игру. В ангаре появится короткое сообщение от мода: значит, он работает. Если версия игры не подходит, мод не включится.
 
 Обновление: замени старый файл `.wotmod` новым. Хочешь убрать мод? Просто удали файл `.wotmod`. Твои позиции и настройки лежат в папке `World_of_Tanks\mods\configs\marks-of-excellence-calculator\`, её тоже можешь удалить.
