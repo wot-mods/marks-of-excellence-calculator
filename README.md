@@ -17,6 +17,8 @@ Update: Ersetz die alte `.wotmod` durch die neue. Soll er wieder weg? Lösch ein
 
 Deine Marken am Rohr auf einen Blick: in der Garage für den gewählten Panzer und im Gefecht live.
 
+Zum Mod gibt es ein [kurzes Video auf YouTube](https://youtu.be/yVzD3Kl6E_U).
+
 **In der Garage** (ab Stufe V)
 
 - Marken am Rohr, aktueller Prozentwert und dein gleitender Schadensschnitt
@@ -86,6 +88,8 @@ Update: swap the old `.wotmod` for the new one. Want it gone? Just delete the `.
 
 Your marks of excellence at a glance: in the garage for the vehicle you picked, and live in battle.
 
+There's a [short video on YouTube](https://youtu.be/yVzD3Kl6E_U) about the mod.
+
 **In the garage** (tier V and up)
 
 - Marks on the gun, your current percentage and your moving average damage
@@ -154,6 +158,8 @@ The card speaks English or German, depending on your game's language. Font of th
 ## Описание
 
 Все твои отметки на стволе с первого взгляда: в ангаре для выбранной техники и в бою в реальном времени.
+
+О моде есть [короткое видео на YouTube](https://youtu.be/yVzD3Kl6E_U).
 
 **В ангаре** (техника V уровня и выше)
 
