@@ -6,15 +6,23 @@ _EVENT_SUMS = {
 }
 
 
+def _text(value):
+    return value.decode('utf-8', 'replace') if isinstance(value, bytes) else value
+
+
+def _snapshot(dossier):
+    record = dossier['achievements']
+    return (int(record['movingAvgDamage']), record['damageRating'] / 100.0,
+            int(record['marksOnGun']))
+
+
 class Controller(object):
     def __init__(self):
         self.events = []
         self.battle_events = []
         self.lobby_listener = None
         self.banner_shown = False
-        # The settings in use, and those of config.jsonc without what was set in the game.
         self.cfg = self.defaults = None
-        # Keys set in the game (dragged places, chosen settings), the ones display.json holds.
         self.kept = set()
         self.key = None
         self.items = None
@@ -23,27 +31,19 @@ class Controller(object):
         self.pending = None
         self.vehicle = None
         self.sums = None
-        # Garage values per intCD, taken in the garage and read again in battle.
         self.snapshots = {}
-        # Thresholds per intCD: {percent: damage}, only in memory.
         self.limits = {}
-        # Vehicle names per intCD from the garage, for the battle card.
         self.names = {}
         self.fetching = False
         self.fetched_at = self.requested_at = float('-inf')
         self.panel = Panel(self.moved, self.chosen)
-        # Last scene and its config key ('garagePosition' or 'battlePosition'), kept while hidden.
         self.shown = None
         self.hidden = False
-        # The lobby shows another page than the garage: battle results, research and so on.
         self.elsewhere = False
-        # The lobby's route event the mod listens to. The client starts it anew with every lobby.
+        # The client starts the lobby's state machine anew with every lobby.
         self.route = None
-        # A window lies above the lobby: the menu, the settings, a dialog.
         self.covered = False
-        # The client's windows manager the mod listens to.
         self.windows = None
-        # The mod's function in front of the client's GUI.handleKeyEvent, and that one.
         self.clicks = None
 
     def subscribe(self):
@@ -74,11 +74,8 @@ class Controller(object):
         self.guard_clicks()
 
     def guard_clicks(self):
-        """Asks the card about a mouse button before the client's interface gets it. The client
-        hands every mouse button to its whole interface first (GUI.handleKeyEvent in game.py),
-        and there the lobby took a click on the card as well: what lay behind the card was
-        clicked with it (seen in the game). The client has no place to register for that, so
-        the mod puts its own function in front of the client's."""
+        """The client hands every mouse button to its whole interface first, so the lobby clicked
+        what lay behind the card too. It has no place to register for that."""
         self.unguard_clicks()
         try:
             client = GUI.handleKeyEvent
@@ -95,15 +92,13 @@ class Controller(object):
             GUI.handleKeyEvent = handle
             self.clicks = (handle, client)
         except Exception as exc:
-            # Without it the card shows but takes no clicks.
             _warn(exc)
 
     def unguard_clicks(self):
         if self.clicks is not None:
             (handle, client), self.clicks = self.clicks, None
             try:
-                # A function another mod put in front of this one stays there. This one then
-                # only passes on: without a card on screen it keeps no button.
+                # A function another mod put in front later stays; ours then only passes on.
                 if GUI.handleKeyEvent is handle:
                     GUI.handleKeyEvent = client
             except Exception as exc:
@@ -120,7 +115,6 @@ class Controller(object):
         self.request_limits()
 
     def use_fallback(self):
-        # Until the API answers, the thresholds the build packed in (mastery_fallback.json).
         if self.limits:
             return
         try:
@@ -132,8 +126,6 @@ class Controller(object):
             _warn(exc)
 
     def watch_route(self):
-        """Follows the page the lobby shows, as the client's own garage widgets do
-        (gui/impl/lobby/user_missions/hangar_widget/overlap_ctrl.py)."""
         self.unwatch_route()
         try:
             from gui.Scaleform.lobby_entry import getLobbyStateMachine
@@ -169,7 +161,6 @@ class Controller(object):
             _warn(exc)
 
     def watch_windows(self):
-        """Follows the windows above the lobby, such as the menu and the settings."""
         self.unwatch_windows()
         try:
             from skeletons.gui.impl import IGuiLoader
@@ -194,9 +185,7 @@ class Controller(object):
         # Listener of a client event that passes errors on to the client: never raise.
         try:
             from frameworks.wulf import WindowFlags, WindowLayer, WindowStatus
-            # The layers of the client's own rule for a window above the garage (the help layout
-            # in gui/Scaleform/daapi/view/lobby/hangar/Hangar.py), without the one of the windows
-            # that float beside the card, such as a chat.
+            # The client's rule for a covered garage (Hangar.py), without the floating WINDOW layer.
             layers = (WindowLayer.TOP_SUB_VIEW, WindowLayer.FULLSCREEN_WINDOW,
                       WindowLayer.TOP_WINDOW, WindowLayer.OVERLAY)
 
@@ -204,9 +193,8 @@ class Controller(object):
                 if (window.typeFlag in (WindowFlags.TOOLTIP, WindowFlags.CONTEXT_MENU)
                         or window.layer not in layers):
                     return False
-                # The client reports a new window while it is still being built: asked for its
-                # status then, it fails, and the client only prints that (seen in the game). So
-                # the reported window has the reported status, and one that cannot tell has none.
+                # A new window is reported while still being built, when asking its status fails:
+                # it has the reported status, and one that cannot tell has none.
                 state = (status if window.uniqueID == window_id
                          else getattr(window, 'windowStatus', None))
                 return state in (WindowStatus.LOADING, WindowStatus.LOADED)
@@ -214,19 +202,17 @@ class Controller(object):
             above = self.windows.findWindows(covers)
             names = '%r' % (above,)
         except Exception as exc:
-            # A question the client fails to answer is not asked again: the card then stands
-            # under every window.
+            # Not asked again after a failure: the card then stands under every window.
             self.unwatch_windows()
             above, names = [], 'unknown'
             _warn(exc)
         if bool(above) != self.covered:
             self.covered = bool(above)
             _log('info', 'Windows above the lobby: %s' % names)
-            # The battle card does not ask for them.
             if self.shown is not None and self.shown[1] == 'garagePosition':
                 self.show(*self.shown)
 
-    # Takes the lobby event like the other mods: test_build_options.py calls it that way.
+    # test_build_options.py passes the lobby event.
     def show_banner(self, *args):
         if self.banner_shown:
             return
@@ -264,7 +250,6 @@ class Controller(object):
                 _warn(exc)
 
     def remember(self, *args):
-        """Store the selected vehicle's dossier values and show them in the garage."""
         if self.in_battle:
             return
         try:
@@ -276,36 +261,27 @@ class Controller(object):
             if item.level >= MIN_LEVEL:
                 descr = self.items.items.getVehicleDossier(item.intCD).getDossierDescr()
                 if descr is not None:
-                    record = descr['achievements']
-                    self.snapshots[item.intCD] = (int(record['movingAvgDamage']),
-                                                  record['damageRating'] / 100.0,
-                                                  int(record['marksOnGun']))
+                    self.snapshots[item.intCD] = _snapshot(descr)
                 snapshot = self.snapshots.get(item.intCD)
-            name = item.userName
-            if isinstance(name, bytes):
-                name = name.decode('utf-8', 'replace')
-            self.names[item.intCD] = name
+            name = self.names[item.intCD] = _text(item.userName)
             _log('info', 'Garage: vehicle %s, tier %s, garage values %s, thresholds %s'
                  % (item.intCD, item.level, snapshot is not None, item.intCD in self.limits))
-            # Below tier V and without dossier values there is nothing to show.
             self.show(None if snapshot is None else garage_scene(
-                _lang(), name, item.level, snapshot, self.limits.get(item.intCD), self.folder),
+                _lang(), name, snapshot, self.limits.get(item.intCD), self.folder),
                 'garagePosition')
         except Exception as exc:
             _warn(exc)
 
     def show(self, scene, place=None):
         self.shown = (scene, place) if scene is not None else None
-        # The garage card stands only in the garage itself: not on the lobby's other pages and
-        # not under a window such as the menu.
         if (self.shown is None or self.hidden
                 or place == 'garagePosition' and (self.elsewhere or self.covered)):
             self.panel.hide()
         else:
-            # The settings behind the garage card's wheel hold for both cards.
             self.panel.show(dict(scene, transparency=self.cfg['transparency'],
                                  garageAlwaysOpen=self.cfg['garageAlwaysOpen'],
-                                 theme=self.cfg['theme']), self.cfg[place])
+                                 theme=self.cfg['theme'], garageView=self.cfg['garageView']),
+                            self.cfg[place])
 
     def moved(self, place):
         key = self.shown[1]
@@ -315,12 +291,8 @@ class Controller(object):
         _log('info', 'Panel moved: %s %r' % (key, self.cfg[key]))
 
     def chosen(self, key, value):
-        """A setting from the card's wheel: kept like a dragged place, and the card shown anew.
-        "reset" drops all that was set in the game, the places too."""
         key = str(key)
         if key == 'reset':
-            # The card stands as at the first start: at its place from config.jsonc and folded,
-            # unless always open there.
             self.cfg, self.kept, self.panel.open = dict(self.defaults), set(), False
         else:
             if key == 'transparency':
@@ -328,7 +300,7 @@ class Controller(object):
             elif key == 'garageAlwaysOpen':
                 # The film has folded or unfolded the card already and said so ("moe.open").
                 value = value in (True, 'true')
-            elif key == 'theme':
+            elif key in ('theme', 'garageView'):
                 value = str(value)
             else:
                 raise ValueError(key)
@@ -370,17 +342,45 @@ class Controller(object):
                 _log('info', 'Battle inactive: tier %s' % info.vehicleType.level)
                 return
             self.vehicle = info.vehicleType.compactDescr
+            self.names.setdefault(self.vehicle, _text(info.vehicleType.name))
+            # A client restarted during a battle joins it without loading the garage.
+            if self.vehicle not in self.snapshots:
+                self.recall()
+            if not self.limits:
+                self.use_fallback()
+                self.request_limits()
             self.sums = dict.fromkeys(('damage', 'radio', 'track', 'stun'), 0)
-            # The client forwards battle events here only while the own vehicle is observed.
-            feedback = provider.shared.feedback.onPlayerFeedbackReceived
-            feedback += self.on_feedback
-            self.battle_events.append((feedback, self.on_feedback))
+            feedback = provider.shared.feedback
+            for event, listener in (
+                    (feedback.onPlayerFeedbackReceived, self.on_feedback),
+                    (feedback.onPlayerSummaryFeedbackReceived, self.on_totals)):
+                event += listener
+                self.battle_events.append((event, listener))
+            from gui.battle_control.battle_constants import FEEDBACK_EVENT_ID
+            # After a reconnect the client can have the totals before the battle is ready.
+            totals = feedback.getCachedEvent(FEEDBACK_EVENT_ID.DAMAGE_LOG_SUMMARY)
+            if totals is not None:
+                self.on_totals(totals)
             self.active = True
             _log('info', 'Battle active: vehicle %s, garage values %s, thresholds %s'
                  % (self.vehicle, self.vehicle in self.snapshots, self.vehicle in self.limits))
             self.update()
         except Exception as exc:
             self.stop()
+            _warn(exc)
+
+    def recall(self):
+        """Garage values from the dossiers the client keeps on disk: in battle IItemsCache is
+        empty and DossierCache.get() refuses, so only its private dict is left."""
+        try:
+            import Account
+            from constants import DOSSIER_TYPE
+            from dossiers2.custom.builders import getVehicleDossierDescr
+            cache = Account.g_accountRepository.dossierCache._DossierCache__cache
+            entry = cache.get((DOSSIER_TYPE.VEHICLE, self.vehicle))
+            if entry is not None:
+                self.snapshots[self.vehicle] = _snapshot(getVehicleDossierDescr(entry[1]))
+        except Exception as exc:
             _warn(exc)
 
     def leave_garage(self, *args):
@@ -424,6 +424,17 @@ class Controller(object):
                 self.schedule()
         except Exception as exc:
             self.stop()
+            _warn(exc)
+
+    def on_totals(self, event, *args):
+        try:
+            # The event's getters give radio and track assist only as one sum.
+            self.sums = {'damage': event.getTotalDamage(), 'stun': event.getTotalStunDamage(),
+                         'radio': event._BattleSummaryFeedbackEvent__radioAssistDamage,
+                         'track': event._BattleSummaryFeedbackEvent__trackAssistDamage}
+            _log('info', 'Battle totals from the client: %r' % (self.sums,))
+            self.schedule()
+        except Exception as exc:
             _warn(exc)
 
     def schedule(self):
@@ -488,6 +499,8 @@ class Controller(object):
                     _log('info', 'Thresholds for %d vehicles from source %d'
                          % (len(limits), index + 1))
                     self.remember()
+                    if self.active:
+                        self.schedule()
                     return
             _log('info', 'No thresholds from source %d (HTTP %s)'
                  % (index + 1, response.responseCode))

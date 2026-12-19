@@ -2,11 +2,8 @@ import haxe.macro.Context;
 import haxe.macro.Expr;
 
 /**
-	Build macro for flash.Boot, the document class of every Haxe film. The mod reaches the card as
-	movie.root.card, like the client reaches its own films' parts (movie.root.dmgIndicator).
-	Haxe's classes are sealed, so the field must be declared; swf.py adds this macro to flash.Boot.
-	It also drops Boot.fromCodePoint (characters above U+FFFF, unused here): it needs
-	flash.utils.Endian, which no film of the client uses (AGENTS.md, Error #1014).
+	Declares flash.Boot.card (swf.py adds this macro): the mod reads movie.root.card, and Haxe classes are sealed.
+	Drops Boot.fromCodePoint (characters above U+FFFF only): its flash.utils.Endian fails in Scaleform (Error #1014).
 **/
 class Root {
 	public static function build():Array<Field> {

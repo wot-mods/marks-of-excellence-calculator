@@ -1,17 +1,21 @@
 {
-    // The first five keys are start values: what is set in the game (dragged places, the
+    // The first six keys are start values: what is set in the game (dragged places, the
     // settings behind the wheel) is kept in display.json and takes precedence.
     // Garage card: its right edge and vertical middle as [x, y], shares of the screen's width
     // and height from 0.0 to 1.0. The card lies left of that point.
     "garagePosition": [0.81, 0.57],
     // Battle card: the same as [x, y], or null for bottom left of the minimap, following its size.
     "battlePosition": null,
-    // Transparency of both cards in percent, 0 (opaque) to 70. The settings offer steps of 10.
+    // Transparency of both cards' ground in percent, 0 (opaque) to 70: text, bars and buttons stay
+    // readable. The settings offer steps of 10.
     "transparency": 10,
     // Garage card: true = always open, false = starts folded and a click folds or unfolds it.
     "garageAlwaysOpen": false,
     // Look of both cards: "classic" (square, with the client's colours and fonts) or "modern".
     "theme": "classic",
+    // Garage card: its thresholds as "tiles" (next target above four tiles) or as a "list" (one
+    // row per mark, the next target marked).
+    "garageView": "tiles",
     // Name of the key in the client's Keys that hides and shows the cards. An unknown name falls
     // back to KEY_NUMPAD3.
     "infoKey": "KEY_NUMPAD3",

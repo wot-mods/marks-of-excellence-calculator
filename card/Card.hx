@@ -18,26 +18,19 @@ import flash.text.TextField;
 import flash.text.TextFieldAutoSize;
 import flash.text.TextFormat;
 
-// Inter SemiBold (SIL OFL 1.1), exactly the characters of _FONT_RANGES in src/report.py:
-// Latin-1, Latin Extended-A (without U+0149, which Inter lacks), Cyrillic, dashes, quotes, … and €.
-@:font("Inter-SemiBold.ttf", "\u0020-\u007e\u00a0-\u0148\u014a-\u017f\u0400-\u045f\u2013-\u2014\u2018-\u2019\u201c-\u201d\u2026\u20ac") class InterFont extends Font {}
+// Must equal _FONT_RANGES in src/report.py; U+0149 is left out because Inter lacks it.
+@:font("Inter-SemiBold.ttf", " -~ -ňŊ-ſЀ-џ–-—‘-’“-”…€") class InterFont extends Font {}
 
 /**
-	The card of Marks of Excellence Calculator after design B: garage 400 x 400 and battle 300 x 139
-	pixels at interface scale 1. The mod reaches it as movie.root.card (Root.hx), passes JSON from
-	src/report.py to setData and the card's screen pixel to moveTo: the film covers the whole screen,
-	like the client's own films. The film takes no mouse itself. The mod passes a click on the garage
-	card to click(), so the client does not also click what lies behind the card. The film answers
-	through ExternalInterface: "moe.open", "moe.settings", "moe.set" and "moe.error".
+	src/runtime.py calls setData, moveTo and click as movie.root.card and handles the "moe.*" calls.
+	No mouse events: a film taking input lets the client click behind the card too, so the mod passes clicks.
 **/
 @:keep class Card extends Sprite {
-	// Ink, muted, faint, gold, green and red of the two themes: modern is design B, classic
-	// follows the client's own interface (cream text on a flat, square, dark panel).
 	static var THEMES = [
 		[0xf0f6fc, 0xa6b3c1, 0x75828f, 0xfaca4b, 0x54dd7d, 0xff645f],
 		[0xe9e2bf, 0xa6a28f, 0x7d7b6d, 0xffc363, 0x8cd43c, 0xe8412c]
 	];
-	// The theme of the mod's last data; draw() sets it and its colours.
+	static var GROUNDS = [[0x141b24, 0x080e16, 0x0e151d], [0x2a2923, 0x151411, 0x1f1e1a]];
 	var classic = false;
 	var INK:Int;
 	var MUTED:Int;
@@ -45,48 +38,48 @@ import flash.text.TextFormat;
 	var GOLD:Int;
 	var GREEN:Int;
 	var RED:Int;
+	var TOP:Int;
+	var BOTTOM:Int;
+	var GROUND:Int;
 	static inline var WHITE = 0xffffff;
-	// CSS letter-spacing: .09em for 11 px labels, -.02em for the 30 px value.
 	static inline var LABEL = .99;
-	static inline var BIG = -.6;
-	// Growth of the pulse around the live dot and its period in milliseconds.
 	static inline var PULSE = 7.0;
 	static inline var PERIOD = 1800;
-	// Height of the folded garage card and of the one that shows its settings (_FOLDED and
-	// _SETTINGS in src/runtime.py), and the time to slide from one height to another in ms. The
-	// help's height comes from the mod (d.infoHigh): it follows the lines of the mod's folder.
-	static inline var FOLDED = 206;
-	static inline var SETTINGS = 272;
+	// Card sizes must equal _CARDS, _FOLDED, _LIST and _SETTINGS in src/runtime.py.
+	static inline var WIDE = 320;
+	static inline var FOLDED = 195;
+	static inline var OPEN = 366;
+	static inline var LIST = 326;
+	static inline var SETTINGS = 306;
 	static inline var SLIDE = 260;
+	static inline var BATTLE_WIDE = 236;
+	static inline var BATTLE_HIGH = 145;
 
 	var content = new Sprite();
 	var font:String;
-	// Theme "classic": the client's own fonts from its font library (gfxfontlib.swf, imported by
-	// swf.py), bold for large values and regular for the rest. Where these names draw no glyphs,
-	// the card keeps Inter. Ruffle has no such library and draws its own font for them.
-	// client() asks once per film.
 	var clientFonts = false;
 	static var fontlib:Null<Bool> = null;
 	var ring:Shape;
-	// Where the drawing helpers put their parts: content, or the masked parts of the garage card.
 	var layer:Sprite;
-	// Garage card: surface, mask of its parts and the arrow, redrawn while it slides.
-	var back:Shape;
+	var shades:Array<Shape>;
+	var ground:Shape;
+	var rim:Shape;
+	var wide:Float = WIDE;
+	var span:Float = OPEN;
+	var accent:Int = 0;
+	var glowRight = false;
+	var through:Float = 0;
+	var late = false;
+	var handle:Shape;
 	var clip:Shape;
 	var arrow:Shape;
-	// The mod's last data. A setting chosen in here changes it and goes to the mod ("moe.set").
 	var data:Dynamic;
 	var open = false;
-	// Garage card: what stands below its head. The settings and the help stand in place of its
-	// values, in a card SETTINGS or d.infoHigh high.
 	static inline var VALUES = 0;
 	static inline var OPTIONS = 1;
 	static inline var HELP = 2;
 	var page = VALUES;
-	// The settings ask whether to reset.
 	var asking = false;
-	// The slide between two heights, as shares of the way from folded (0) to open (1), and
-	// its start.
 	var sliding = false;
 	var from:Float = 0;
 	var to:Float = 0;
@@ -101,7 +94,6 @@ import flash.text.TextFormat;
 		addEventListener(Event.ENTER_FRAME, frame);
 	}
 
-	/** Takes the mod's data and draws the card anew; errors go to the mod as "moe.error". **/
 	public function setData(json:String):Void {
 		try {
 			src = json;
@@ -111,10 +103,10 @@ import flash.text.TextFormat;
 				stage.scaleMode = StageScaleMode.NO_SCALE;
 				stage.align = StageAlign.TOP_LEFT;
 			}
-			// A new film gets the state the mod kept, without sliding. aim() reads the help's
-			// height from these data.
+			// aim() reads the new data. The mod's kept state and another view apply at once, without sliding.
+			var view:Dynamic = data == null ? null : data.garageView;
 			data = d;
-			if (d.card == "garage" && d.open != open) {
+			if (d.card == "garage" && (d.open != open || d.garageView != view)) {
 				open = d.open;
 				aim(true);
 			}
@@ -125,7 +117,6 @@ import flash.text.TextFormat;
 		draw();
 	}
 
-	/** Draws the card from the mod's data and the state in here. **/
 	function draw() {
 		var d = data;
 		var step:String = d.card;
@@ -134,23 +125,40 @@ import flash.text.TextFormat;
 				content.removeChildAt(0);
 			layer = content;
 			ring = null;
-			back = null;
-			var scale:Float = d.scale, clear:Float = d.transparency;
+			handle = null;
+			var scale:Float = d.scale;
+			through = d.transparency / 100;
+			late = through >= .4;
 			classic = d.theme == "classic";
 			clientFonts = classic && client();
 			var colours = THEMES[classic ? 1 : 0];
-			INK = colours[0];
-			MUTED = colours[1];
-			FAINT = colours[2];
+			var white = Math.min(through * 2, 1);
+			INK = mix(colours[0], WHITE, white);
+			MUTED = mix(colours[1], WHITE, white);
+			FAINT = mix(colours[2], WHITE, white);
 			GOLD = colours[3];
 			GREEN = colours[4];
 			RED = colours[5];
+			var grounds = GROUNDS[classic ? 1 : 0];
+			TOP = grounds[0];
+			BOTTOM = grounds[1];
+			GROUND = grounds[2];
 			content.scaleX = content.scaleY = scale;
-			content.alpha = 1 - clear / 100;
-			if (d.card == "garage") {
-				back = new Shape();
-				back.filters = shadows();
-				content.addChild(back);
+			var garageCard = d.card == "garage";
+			wide = garageCard ? WIDE : BATTLE_WIDE;
+			span = garageCard ? OPEN : BATTLE_HIGH;
+			glowRight = !garageCard;
+			accent = garageCard || d.accent == "gold" ? GOLD : d.accent == "green" ? GREEN : RED;
+			shades = [shade(16, .5, 30), shade(2, .25, 8)];
+			ground = new Shape();
+			ground.alpha = 1 - through;
+			content.addChild(ground);
+			rim = new Shape();
+			rim.alpha = through > .4 ? 1 - (through - .4) / 2 : 1;
+			content.addChild(rim);
+			if (garageCard) {
+				handle = new Shape();
+				content.addChild(handle);
 				layer = new Sprite();
 				content.addChild(layer);
 				garage(d);
@@ -158,9 +166,7 @@ import flash.text.TextFormat;
 				content.addChild(clip);
 				layer.mask = clip;
 				arrow = new Shape();
-				arrow.x = 200;
-				// A card that is always open has nothing to fold, nor has one that shows its
-				// settings or its help.
+				arrow.x = WIDE / 2;
 				arrow.visible = !d.garageAlwaysOpen && page == VALUES;
 				arrow.graphics.lineStyle(1.5, INK, 1, false, LineScaleMode.NORMAL, CapsStyle.ROUND, JointStyle.ROUND);
 				arrow.graphics.moveTo(-5, -2.5);
@@ -168,121 +174,105 @@ import flash.text.TextFormat;
 				arrow.graphics.lineTo(5, -2.5);
 				content.addChild(arrow);
 				fold();
-			} else
+			} else {
+				surface(BATTLE_HIGH);
 				battle(d);
+			}
 		} catch (e:flash.errors.Error) {
-			// Half a garage card does not fold: clicks and frames leave it alone.
-			back = null;
+			// Clicks and frames skip a half-drawn garage card.
+			handle = null;
 			fail(step, e);
 		}
 	}
 
-	/** Tells the mod where the film stopped: the step and the parts drawn so far. **/
 	function fail(step:String, e:flash.errors.Error) {
-		// Typed catches: Haxe wraps a Dynamic catch in haxe.Exception, which fails in players
-		// without stack traces (Ruffle).
+		// Typed catches only: Haxe wraps a Dynamic catch in haxe.Exception,
+		// which fails in players without stack traces (Ruffle).
 		try {
 			ExternalInterface.call("moe.error", step + ", part " + layer.numChildren + ": " + e);
 		} catch (_:flash.errors.Error) {}
 	}
 
-	/**
-		Puts the card's top left corner at a screen pixel. The client draws a film from the top left
-		corner of the screen wherever its component is, so the place is set in here, as the client
-		does it for its crosshair (as_recreateDevice) and damage indicator (as_setPosition).
-	**/
 	public function moveTo(x:Float, y:Float):Void {
 		content.x = x;
 		content.y = y;
 	}
 
-	/**
-		The card's height as a share of the way from folded (0) to open (1): SLIDE ms from one
-		height to another, eased like CSS ease-out.
-	**/
 	function share():Float {
 		var t = Math.min((flash.Lib.getTimer() - since) / SLIDE, 1);
 		return from + (to - from) * (1 - Math.pow(1 - t, 3));
 	}
 
-	/**
-		Heads for the height of the card's state from where the card is now: SETTINGS high with
-		the settings, as high as the mod says with the help, else open or folded. A new film is
-		there at once.
-	**/
+	function full():Float {
+		return data.garageView == "list" ? LIST : OPEN;
+	}
+
 	function aim(jump:Bool = false) {
 		var d = data;
 		var info:Float = d.infoHigh;
 		var high = page == HELP ? info : SETTINGS;
-		var goal = page != VALUES ? (high - FOLDED) / (400 - FOLDED) : open ? 1.0 : 0.0;
+		var goal = page != VALUES ? (high - FOLDED) / (full() - FOLDED) : open ? 1.0 : 0.0;
 		from = jump ? goal : share();
 		to = goal;
 		since = flash.Lib.getTimer();
 		sliding = !jump;
 	}
 
-	/** The garage card at its current height: surface, visible parts and the arrow. **/
 	function fold() {
 		var s = share();
-		var height = FOLDED + (400 - FOLDED) * s;
-		back.graphics.clear();
-		background(back.graphics, 400, height, GOLD, false);
-		// The handle that folds the card: a button under the arrow, 10 px clear of the edge
-		// below and of the parts above.
-		if (arrow.visible)
-			button(back.graphics, 176, height - 23, 48, 13);
-		// The parts end above the handle, without one at the card's margin.
+		var height = FOLDED + (full() - FOLDED) * s;
+		surface(height);
+		var g = handle.graphics;
+		g.clear();
+		if (arrow.visible) {
+			groundFill(g, 138, height - 23, 44, 13, classic ? 0 : 13);
+			button(g, 138, height - 23, 44, 13);
+		}
+		// Folded, the parts end 11 px higher, above the box below the bar.
 		clip.graphics.clear();
 		clip.graphics.beginFill(0);
-		clip.graphics.drawRect(0, 0, 400, height - (arrow.visible ? 24 : 19));
+		clip.graphics.drawRect(0, 0, WIDE, height - (arrow.visible ? 24 + 11 * Math.max(1 - s, 0) : 19));
 		clip.graphics.endFill();
 		arrow.y = height - 16.5;
 		arrow.rotation = 180 * s;
 	}
 
-	/**
-		A click on the garage card at a card pixel, from the mod (Panel.mouse): on the wheel it
-		shows or hides the settings, on the info button the help, on a setting it chooses it.
-		While the card shows its values a click elsewhere folds or unfolds it, also during a
-		slide. The places are those of the two buttons in garage(), with 4 px around them and
-		the gap between them shared, and of options().
-	**/
+	/** Areas in card pixels: the buttons of garage() plus 4 px (gap split) and the rows of options(). **/
 	public function click(x:Float, y:Float):Void {
-		if (back == null)
+		if (handle == null)
 			return;
 		var d = data;
-		// A question about the reset holds for this one click.
 		var asked = asking;
 		asking = false;
-		if (x >= 325 && y >= 15 && y < 46) {
-			// A button shows its page, a second click the values again.
-			var wanted = x >= 355 ? OPTIONS : HELP;
+		if (x >= 250 && y >= 10 && y < 40) {
+			var wanted = x >= 279 ? OPTIONS : HELP;
 			page = page == wanted ? VALUES : wanted;
 			aim();
 			draw();
-			// The mod takes clicks on the card as high as it stands: a page, and whether it is
-			// the higher help.
+			// The mod hit-tests clicks against the height these two values give (Panel.viewed).
 			try {
 				ExternalInterface.call("moe.settings", page != VALUES, page == HELP);
 			} catch (_:flash.errors.Error) {}
-		} else if (page == OPTIONS && x >= 33 && x < 367) {
-			if (y >= 95 && y < 118) {
+		} else if (page == OPTIONS && x >= 28 && x < 292) {
+			if (y >= 94 && y < 118) {
 				var steps:Array<Dynamic> = d.steps;
-				choose("transparency", 10 * Std.int((x - 33) * steps.length / 338));
-			} else if (y >= 129 && y < 157) {
-				// First the fold state, which the card takes when its settings close.
-				slide(x < 200);
-				choose("garageAlwaysOpen", x < 200);
-			} else if (y >= 167 && y < 195)
-				choose("theme", x < 200 ? "modern" : "classic");
-			else if (y >= 211 && y < 239 && asked) {
-				// Yes: the mod knows the defaults, it answers with them and puts the card back.
-				if (x >= 237 && x < 301) {
+				choose("transparency", 10 * Std.int((x - 28) * steps.length / 264));
+			} else if (y >= 128 && y < 156) {
+				// Fold first: the mod takes garageAlwaysOpen as already folded or unfolded ("moe.open").
+				slide(x < 160);
+				choose("garageAlwaysOpen", x < 160);
+			} else if (y >= 166 && y < 194)
+				choose("theme", x < 160 ? "modern" : "classic");
+			else if (y >= 204 && y < 232)
+				choose("garageView", x < 160 ? "tiles" : "list");
+			else if (y >= 248 && y < 276 && asked) {
+				// Yes: the mod answers with its defaults via setData.
+				if (x >= 200 && x < 244) {
 					try {
 						ExternalInterface.call("moe.set", "reset", true);
 					} catch (_:flash.errors.Error) {}
 				}
-			} else if (y >= 211 && y < 239 && x >= 100 && x < 300)
+			} else if (y >= 248 && y < 276 && x >= 60 && x < 260)
 				asking = true;
 		} else if (page == VALUES && !d.garageAlwaysOpen)
 			slide(!open);
@@ -290,21 +280,19 @@ import flash.text.TextFormat;
 			draw();
 	}
 
-	/** A setting chosen in here: the card shows it at once and the mod keeps it ("moe.set"). **/
 	function choose(name:String, value:Dynamic) {
 		if (untyped data[name] == value)
 			return;
 		untyped data[name] = value;
+		// The share depends on full(): re-aim so the card keeps its pixel height.
+		if (name == "garageView")
+			aim(true);
 		draw();
 		try {
 			ExternalInterface.call("moe.set", name, value);
 		} catch (_:flash.errors.Error) {}
 	}
 
-	/**
-		Folds or unfolds the garage card and tells the mod. The card slides there from where it
-		is now; one that shows its settings takes the state when they close.
-	**/
 	function slide(state:Bool) {
 		if (state == open)
 			return;
@@ -316,7 +304,7 @@ import flash.text.TextFormat;
 	}
 
 	function frame(_:Event) {
-		if (sliding && back != null) {
+		if (sliding && handle != null) {
 			// Checked first, so the last frame draws the end state.
 			sliding = flash.Lib.getTimer() - since < SLIDE;
 			fold();
@@ -325,9 +313,8 @@ import flash.text.TextFormat;
 	}
 
 	/**
-		Reads the mod's JSON with core AS3 only: Scaleform has no JSON class (Error #1065) and
-		Haxe's reader failed there (Error #1014), see AGENTS.md. shortcut: compact JSON in ASCII
-		with \u escapes, as runtime.py writes it; other JSON needs a full reader.
+		Core AS3 only: Scaleform has no JSON class (Error #1065) and Haxe's reader fails there (Error #1014).
+		shortcut: compact ASCII JSON with \u escapes as src/runtime.py writes it, other JSON needs a full reader.
 	**/
 	var src:String;
 	var at:Int;
@@ -346,8 +333,7 @@ import flash.text.TextFormat;
 					at++; // ':'
 					untyped value[key] = next();
 				}
-				// A value ends with "," or the closing bracket. Anything else stops the loop, so a
-				// broken text cannot hang the client.
+				// Anything but "," ends the loop, so broken text cannot hang the client.
 				if (src.charAt(at) != ",")
 					break;
 				at++;
@@ -379,139 +365,155 @@ import flash.text.TextFormat;
 	}
 
 	function garage(d:Dynamic) {
-		// Tier, info button and wheel sit on the name's line.
-		button(shape(), 358, 19, 23, 23, page == OPTIONS);
-		gear(369.5, 30.5, page == OPTIONS ? GOLD : INK);
-		button(shape(), 329, 19, 23, 23, page == HELP);
-		text("i", 15, page == HELP ? GOLD : INK, 340.5, 36, .5);
-		var left = pill(d.tier, 321, 19, 23, 10, 34, MUTED, WHITE, .06, .12);
-		text(d.title, 20, INK, 19, 38, 0, 0, left - 12 - 19);
+		under(282, 14, 22, 22, 11);
+		button(shape(), 282, 14, 22, 22, page == OPTIONS);
+		gear(293, 25, page == OPTIONS ? GOLD : INK);
+		under(254, 14, 22, 22, 11);
+		button(shape(), 254, 14, 22, 22, page == HELP);
+		text("i", 15, page == HELP ? GOLD : INK, 265, 30.5, .5);
+		text(d.title, 18, INK, 16, 31, 0, 0, 228);
 		var marks:Int = d.marks;
 		for (i in 0...3) {
 			var on = i < marks;
+			if (!on)
+				under(16 + 25 * i, 47.5, 20, 6, 3);
 			var g = shape(on ? [new GlowFilter(GOLD, .7, 10, 10, 1, 2)] : null);
 			g.beginFill(on ? GOLD : WHITE, on ? 1 : .14);
 			var e = classic ? 0 : 6;
-			g.drawRoundRect(19 + 27 * i, 54, 22, 6, e, e);
+			g.drawRoundRect(16 + 25 * i, 47.5, 20, 6, e, e);
 			g.endFill();
 		}
-		label(d.marksLabel, 106, 61);
+		label(d.marksLabel, 96, 54);
 
 		if (page != VALUES) {
-			// The settings and the help stand alone: the card ends below them.
 			if (page == OPTIONS)
 				options(d);
 			else
 				help(d);
 			return;
 		}
-		progress(d);
+		label(d.progress, 16, 83);
+		var end = text(d.big, 28, GOLD, 16, 115, 0, -.56);
+		text(d.unit, 15, MUTED, end + 2, 115);
+		label(d.avgLabel, 304, 91, MUTED, 1);
+		text(d.avg, 15, INK, 304, 115, 1);
+		var fill:Float = d.fill;
+		bar(16, 130, 288, fill, fill, null, GOLD, d.ticks, true);
+		if (d.garageView == "list")
+			list(d);
+		else
+			tiles(d);
+	}
 
-		box(19, 189, 362, 93, 12, WHITE, .045, .07);
-		label(d.next, 33, 215.5);
-		pill(d.pill, 367, 201, 21, 9, 215, GOLD, GOLD, .16, 0);
+	function tiles(d:Dynamic) {
+		var k = fading();
+		under(16, 162, 288, 88, 12, k);
+		box(16, 162, 288, 88, 12, WHITE, .045, .07);
+		label(d.next, 28, 186);
+		pill(d.pill, 292, 1, 172, 21, 9, 186, GOLD, GOLD, .16, 0, true);
 		var stats:Array<Dynamic> = d.stats;
-		var columns = [33, 157.33, 268.66];
+		var columns = [28, 128, 216];
 		for (i in 0...3) {
 			if (i > 0)
-				box(columns[i] - 12, 232, 1, 38, 0, WHITE, .08);
-			label(stats[i][0], columns[i], 243);
-			text(stats[i][1], 16, i == 2 ? GOLD : INK, columns[i], 266);
+				box(columns[i] - 12, 201, 1, 38, 0, WHITE, .08);
+			label(stats[i][0], columns[i], 213);
+			text(stats[i][1], 15, i == 2 ? GOLD : INK, columns[i], 235);
 		}
-
-		label(d.thLabel, 19, 304);
-		var tiles:Array<Dynamic> = d.th;
+		label(d.thLabel, 16, 273);
+		var th:Array<Dynamic> = d.th;
 		for (i in 0...4) {
-			var x = 19 + 92 * i;
-			var done:Bool = tiles[i][2];
-			box(x, 316, 86, 51, 10, done ? GREEN : WHITE, done ? .14 : .045, done ? .35 : .06, done ? GREEN : WHITE);
+			var x = 16 + 73.5 * i;
+			var done:Bool = th[i][2];
+			under(x, 282, 67.5, 51, 9, k);
+			box(x, 282, 67.5, 51, 9, done ? GREEN : WHITE, done ? .14 : .045, done ? .35 : .06, done ? GREEN : WHITE);
 			if (done)
-				check(x + 73, 329);
-			label(tiles[i][0], x + 10, 335, done ? GREEN : MUTED);
-			text(tiles[i][1], 14, done ? GREEN : INK, x + 10, 355);
+				check(x + 54.5, 294);
+			label(th[i][0], x + 8, 301, done ? GREEN : MUTED);
+			text(th[i][1], 13.5, done ? GREEN : INK, x + 8, 322);
 		}
 	}
 
-	/** The rating and its bar: the upper half below the head. **/
-	function progress(d:Dynamic) {
-		label(d.progress, 19, 88);
-		var end = text(d.big, 30, GOLD, 19, 122, 0, BIG);
-		text(d.unit, 16.5, MUTED, end + 3, 122);
-		label(d.avgLabel, 381, 88, MUTED, 1);
-		text(d.avg, 16, INK, 381, 128, 1);
-		box(19, 146, 362, 8, 4, WHITE, .1);
-		var fill:Float = d.fill;
-		if (fill > 0) {
-			var g = shape([new GlowFilter(GOLD, .55, 12, 12, 1, 2)]);
-			var m = new Matrix();
-			m.createGradientBox(362 * fill, 8, 0, 19, 146);
-			g.beginGradientFill(GradientType.LINEAR, [0xd18e35, GOLD], [1, 1], [0, 255], m);
-			capsule(g, 19, 146, 362 * fill, 8, true, true);
-			g.endFill();
-		}
-		var ticks:Array<Dynamic> = d.ticks;
-		for (tick in ticks) {
-			var x = 19 + 362 * tick[0] / 100;
-			var hit:Bool = tick[2];
-			box(x - 1, 142, 2, 16, 1, hit ? 0x0b121a : WHITE, hit ? .75 : .55);
-			label(tick[1], x, 173, FAINT, .5);
+	function list(d:Dynamic) {
+		var stats:Array<Dynamic> = d.stats, th:Array<Dynamic> = d.th, names:Array<Dynamic> = d.names;
+		var target:Int = d.target;
+		label(d.thLabel, 24, 173);
+		label(d.avgLabel, 242, 173, MUTED, 1);
+		label(stats[2][0], 296, 173, MUTED, 1);
+		var k = fading();
+		for (i in 0...4) {
+			var y = 180 + 29 * i;
+			var done:Bool = th[i][2];
+			var next = i == target;
+			if (next) {
+				under(16, y, 288, 26, 7, k);
+				box(16, y, 288, 26, 7, GOLD, .1, .35, GOLD);
+				var g = shape();
+				g.beginFill(GOLD);
+				g.moveTo(24, y + 9);
+				g.lineTo(30, y + 13);
+				g.lineTo(24, y + 17);
+				g.endFill();
+				pill(names[i], 94, 0, y + 4, 18, 7, y + 17, GOLD, GOLD, .16, 0, true);
+				text(stats[2][1], 13, GOLD, 296, y + 17.5, 1);
+			} else {
+				if (done)
+					check(30, y + 12);
+				label(names[i], 94, y + 17, done ? GREEN : FAINT);
+			}
+			text(th[i][0], 13, next ? GOLD : done ? GREEN : INK, 44, y + 17.5);
+			text(th[i][1], 13, done && !next ? GREEN : INK, 242, y + 17.5, 1);
 		}
 	}
 
-	/**
-		The settings in place of the card's values, in a card SETTINGS high: the transparency in
-		steps of ten, whether the card is always open or folded, the theme, and the button that
-		resets all that was set in the game.
-	**/
 	function options(d:Dynamic) {
-		box(19, 73, 362, 180, 12, WHITE, .045, .07);
-		var steps:Array<Dynamic> = d.steps, clear:Float = d.transparency, always:Bool = d.garageAlwaysOpen;
-		var step = Std.int(Math.min(Math.round(clear / 10), steps.length - 1));
-		label(d.clearLabel, 33, 95);
-		label(steps[step], 367, 95, INK, 1);
-		var pitch = 338 / steps.length;
-		for (i in 0...steps.length)
-			box(33 + pitch * i, 103, pitch - 4, 10, 5, i <= step ? GOLD : WHITE, i <= step ? 1 : .1);
-		var rows:Array<Array<Dynamic>> = [d.modes, d.themes];
-		for (row in 0...2)
+		under(16, 72, 288, 218, 12, fading());
+		box(16, 72, 288, 218, 12, WHITE, .045, .07);
+		var steps:Array<Dynamic> = d.steps, always:Bool = d.garageAlwaysOpen;
+		var chosen:Float = d.transparency;
+		var step = Std.int(Math.min(Math.round(chosen / 10), steps.length - 1));
+		label(d.clearLabel, 28, 94);
+		label(steps[step], 292, 94, INK, 1);
+		var pitch = 264 / steps.length;
+		for (i in 0...steps.length) {
+			if (i > step && late)
+				under(28 + pitch * i, 102, pitch - 4, 10, 5);
+			box(28 + pitch * i, 102, pitch - 4, 10, 5, i <= step ? GOLD : WHITE, i <= step ? 1 : .1);
+		}
+		var rows:Array<Array<Dynamic>> = [d.modes, d.themes, d.views];
+		var list = d.garageView == "list";
+		for (row in 0...3)
 			for (i in 0...2) {
-				var on = row == 0 ? (i == 0) == always : (i == 1) == classic;
-				button(shape(), 33 + 170 * i, 129 + 38 * row, 164, 28, on);
-				label(rows[row][i], 115 + 170 * i, 147 + 38 * row, on ? GOLD : INK, .5);
+				var on = row == 0 ? (i == 0) == always : row == 1 ? (i == 1) == classic : (i == 1) == list;
+				inner(28 + 135 * i, 128 + 38 * row, 129, 28, on);
+				label(rows[row][i], 92.5 + 135 * i, 146 + 38 * row, on ? GOLD : INK, .5);
 			}
 		if (asking) {
-			text(d.resetAsk, 11, GOLD, 33, 229, 0, LABEL, 194);
-			button(shape(), 239, 211, 60, 28);
-			button(shape(), 307, 211, 60, 28);
-			label(d.yes, 269, 229, RED, .5);
-			label(d.no, 337, 229, INK, .5);
+			text(d.resetAsk, 11, GOLD, 28, 266, 0, LABEL, 166);
+			inner(200, 248, 44, 28);
+			inner(248, 248, 44, 28);
+			label(d.yes, 222, 266, RED, .5);
+			label(d.no, 270, 266, INK, .5);
 		} else {
-			button(shape(), 100, 211, 200, 28);
-			label(d.reset, 200, 229, INK, .5);
+			inner(60, 248, 200, 28);
+			label(d.reset, 160, 266, INK, .5);
 		}
 	}
 
-	/**
-		The help in place of the card's values, in a card as high as the mod says (d.infoHigh):
-		how to move the cards, how to put them back, where the settings lie for a backup and the
-		source of the thresholds with the notice its terms require. The mod's text comes in
-		blocks, each a heading and its lines.
-	**/
 	function help(d:Dynamic) {
 		var info:Float = d.infoHigh;
-		box(19, 73, 362, info - 73 - 19, 12, WHITE, .045, .07);
+		under(16, 72, 288, info - 88, 12, fading());
+		box(16, 72, 288, info - 88, 12, WHITE, .045, .07);
 		var blocks:Array<Dynamic> = d.help;
-		var y = 100.0;
+		var y = 99.0;
 		for (block in blocks) {
 			var lines:Array<Dynamic> = block;
-			label(lines[0], 33, y, GOLD);
+			label(lines[0], 28, y, GOLD);
 			for (i in 1...lines.length)
-				text(lines[i], 12.5, INK, 33, y + 4 + 18 * i, 0, 0, 334);
+				text(lines[i], 12.5, INK, 28, y + 4 + 18 * i, 0, 0, 264);
 			y += 18 * lines.length + 16;
 		}
 	}
 
-	/** The wheel for the settings: a ring with eight teeth around (x, y). **/
 	function gear(x:Float, y:Float, colour:Int) {
 		var g = shape();
 		g.lineStyle(2.2, colour);
@@ -525,107 +527,212 @@ import flash.text.TextFormat;
 	}
 
 	function battle(d:Dynamic) {
-		var accent = d.accent == "green" ? GREEN : d.accent == "red" ? RED : GOLD;
-		background(shape(shadows()), 300, 139, accent, true);
 		ring = new Shape();
 		ring.graphics.beginFill(accent);
 		ring.graphics.drawCircle(0, 0, 1);
 		ring.graphics.endFill();
-		ring.x = 20.5;
-		ring.y = 24;
+		ring.x = 17.5;
+		ring.y = 19.5;
 		content.addChild(ring);
 		pulse();
 		var g = shape();
 		g.beginFill(accent);
-		g.drawCircle(20.5, 24, 3.5);
+		g.drawCircle(17.5, 19.5, 3.5);
 		g.endFill();
-		var end = label(d.live, 32, 29);
-		text(d.name, 14, MUTED, 283, 29, 1, 0, 283 - end - 12);
+		var end = label(d.live, 29, 23);
+		text(d.name, 13, MUTED, 222, 24, 1, 0, 222 - end - 12);
 
-		var x = 17.0;
+		var x = 14.0;
 		if (d.tilde)
-			x = text("~", 21, MUTED, x, 72 - 2.52) + 1;
-		x = text(d.big, 30, INK, x, 72, 0, BIG);
-		text(d.unit, 16.5, MUTED, x + 3, 72);
+			x = text("~", 19, MUTED, x, 58.5) + 1;
+		x = text(d.big, 26, INK, x, 58.5, 0, -.52);
+		text(d.unit, 15, MUTED, x + 2, 58.5);
 		if (d.change != null) {
 			var arrow:Int = d.arrow;
-			var tf = field(d.change, 14, accent);
-			var left = 283 - (10 + (arrow != 0 ? 14 : 0) + tf.textWidth + 10);
-			box(left, 50.5, 283 - left, 26, 13, accent, .16, .38, accent);
+			var tf = field(d.change, 13, accent);
+			var left = 222 - (9 + (arrow != 0 ? 13 : 0) + tf.textWidth + 9);
+			under(left, 38.5, 222 - left, 24, 12, fading());
+			box(left, 38.5, 222 - left, 24, 12, accent, .16, .38, accent);
 			if (arrow != 0) {
 				var g = shape();
 				g.beginFill(accent);
-				var tip = arrow > 0 ? 60 : 67, base = arrow > 0 ? 67 : 60;
-				g.moveTo(left + 14, tip);
-				g.lineTo(left + 18, base);
-				g.lineTo(left + 10, base);
+				var tip = arrow > 0 ? 47 : 54, base = arrow > 0 ? 54 : 47;
+				g.moveTo(left + 13, tip);
+				g.lineTo(left + 17, base);
+				g.lineTo(left + 9, base);
 				g.endFill();
 			}
-			place(tf, left + 10 + (arrow != 0 ? 14 : 0), 68.5);
+			place(tf, left + 9 + (arrow != 0 ? 13 : 0), 55);
 		}
 
-		box(17, 94, 266, 8, 4, WHITE, .1);
-		if (d.bar != null) {
-			var first:Float = d.bar[0], second:Float = d.bar[1];
-			if (first > 0) {
-				var g = shape();
-				g.beginFill(classic ? MUTED : 0xc7d2de, .55);
-				capsule(g, 17, 94, 266 * first, 8, true, false);
-				g.endFill();
-			}
-			if (second > first) {
-				var g = shape([new GlowFilter(accent, .65, 12, 12, 1, 2)]);
-				g.beginFill(accent);
-				// Without a grey part the change starts round at the bar's start.
-				capsule(g, 17 + 266 * first, 94, 266 * (second - first), 8, first <= 0, true);
-				g.endFill();
-			}
-		}
-		label(d.left, 17, 121, FAINT);
-		label(d.right, 283, 121, FAINT, 1);
+		var b:Array<Dynamic> = d.bar;
+		var hint:String = d.hint;
+		bar(14, 78, 208, b == null ? 0 : b[0], b == null ? 0 : b[1], d.forecast, accent, d.ticks, hint == "");
+		label(hint, 14, 102.5, FAINT);
+		box(14, 108, 208, 1, 0, mix(GROUND, WHITE, .08), 1);
+		end = label(d.dmgLabel, 14, 130);
+		text(d.dmg, 14, INK, end + 7, 130);
+		var tf = field(d.assist, 14, INK);
+		place(tf, 222, 130, 1);
+		label(d.assistLabel, 222 - tf.textWidth - 7, 130, MUTED, 1);
 	}
 
-	/** The card's shadow, like box-shadow of .card in the design. **/
-	static function shadows():Array<BitmapFilter> {
-		return [
-			new DropShadowFilter(16, 90, 0, .5, 30, 30, 1, 2),
-			new DropShadowFilter(2, 90, 0, .25, 8, 8, 1, 2)
-		];
-	}
-
-	/** Surface with border and accent glow, like .card in the design; g carries the shadow. **/
-	function background(g:Graphics, width:Float, height:Float, accent:Int, glowRight:Bool) {
-		var m = new Matrix();
-		if (classic) {
-			// Like the client's panels: a hairline rim, a flat dark ground and the accent on top.
-			g.beginFill(0x4d4b41);
-			g.drawRect(0, 0, width, height);
+	function bar(x:Float, y:Float, w:Float, low:Float, high:Float, forecast:Null<Float>, colour:Int, ticks:Array<Dynamic>, labels:Bool) {
+		under(x, y, w, 8, 4);
+		box(x, y, w, 8, 4, WHITE, .1);
+		if (low > 0) {
+			var g = shape([new GlowFilter(GOLD, .55, 12, 12, 1, 2)]);
+			var m = new Matrix();
+			m.createGradientBox(w * low, 8, 0, x, y);
+			g.beginGradientFill(GradientType.LINEAR, [0xd18e35, GOLD], [1, 1], [0, 255], m);
+			capsule(g, x, y, w * low, 8, true, high <= low);
 			g.endFill();
-			m.createGradientBox(width - 2, height - 2, Math.PI / 2, 1, 1);
-			g.beginGradientFill(GradientType.LINEAR, [0x2a2923, 0x151411], [1, 1], [0, 255], m);
-			g.drawRect(1, 1, width - 2, height - 2);
+		}
+		if (high > low) {
+			var width = Math.max(w * (high - low), 3);
+			var g = shape([new GlowFilter(colour, .65, 12, 12, 1, 2)]);
+			g.beginFill(colour);
+			capsule(g, Math.min(x + w * low, x + w - width), y, width, 8, low <= 0, true);
+			g.endFill();
+		}
+		if (forecast != null) {
+			var g = shape();
+			g.beginFill(colour);
+			g.moveTo(x + w * forecast - 4, y - 9);
+			g.lineTo(x + w * forecast + 4, y - 9);
+			g.lineTo(x + w * forecast, y - 4);
+			g.endFill();
+		}
+		for (tick in ticks) {
+			var tx = x + w * tick[0] / 100;
+			var hit:Bool = tick[2];
+			if (!hit)
+				under(tx - 1, y - 4, 2, 16, 1);
+			box(tx - 1, y - 4, 2, 16, 1, hit ? 0x0b121a : WHITE, hit ? .75 : .55);
+			if (labels)
+				text(tick[1], 10, FAINT, tx, y + 24.5, .5, .6);
+		}
+	}
+
+	/** Knockout drops the shape's own fill, so no black shows through a translucent ground. **/
+	function shade(distance:Float, alpha:Float, blur:Float):Shape {
+		var s = new Shape();
+		s.filters = [new DropShadowFilter(distance, 90, 0, alpha, blur, blur, 1, 2, false, true)];
+		content.addChild(s);
+		return s;
+	}
+
+	function surface(height:Float) {
+		var e = classic ? 0 : 32;
+		for (s in shades) {
+			s.graphics.clear();
+			s.graphics.beginFill(0);
+			s.graphics.drawRoundRect(0, 0, wide, height, e, e);
+			s.graphics.endFill();
+		}
+		ground.graphics.clear();
+		groundFill(ground.graphics, 1, 1, wide - 2, height - 2, classic ? 0 : 30);
+		var g = rim.graphics;
+		g.clear();
+		if (classic) {
+			g.beginFill(0x4d4b41);
+			outline(g, 0, 0, wide, height, 0, true);
+			outline(g, 1, 1, wide - 2, height - 2, 0, false);
 			g.endFill();
 			g.beginFill(accent);
-			g.drawRect(1, 1, width - 2, 2);
+			g.drawRect(1, 1, wide - 2, 2);
 			g.endFill();
 			return;
 		}
-		// Border: a gradient at 150deg under the whole card, as CSS paints its border box.
-		m.createGradientBox(width, height, Math.PI / 3, 0, 0);
+		var m = new Matrix();
+		m.createGradientBox(wide, height, Math.PI / 3, 0, 0);
 		g.beginGradientFill(GradientType.LINEAR, [accent, WHITE, WHITE, WHITE], [.75, .07, .04, .14], [0, 97, 179, 255], m);
-		g.drawRoundRect(0, 0, width, height, 32, 32);
+		outline(g, 0, 0, wide, height, 16, true);
+		outline(g, 1, 1, wide - 2, height - 2, 15, false);
 		g.endFill();
-		m.createGradientBox(width - 2, height - 2, Math.PI / 2, 1, 1);
-		// Opaque: how much shows through is the user's setting (transparency in draw()).
-		g.beginGradientFill(GradientType.LINEAR, [0x141b24, 0x080e16], [1, 1], [0, 255], m);
-		g.drawRoundRect(1, 1, width - 2, height - 2, 30, 30);
+	}
+
+	/**
+		Opposite outlines in one fill leave a ring under any fill rule.
+		Two drawRoundRect in one fill showed a triangle in the game.
+	**/
+	function outline(g:Graphics, x:Float, y:Float, w:Float, h:Float, r:Float, clockwise:Bool) {
+		var path:Array<Array<Float>> = [[x + r, y]];
+		var corners = [[x + w - r, y + r], [x + w - r, y + h - r], [x + r, y + h - r], [x + r, y + r]];
+		for (i in 0...4) {
+			var cx = corners[i][0], cy = corners[i][1], a = Math.PI / 2 * (i - 1);
+			path.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]);
+			for (k in 0...2) {
+				var end = a + Math.PI / 4 * (k + 1), mid = a + Math.PI / 8 * (2 * k + 1), far = r / Math.cos(Math.PI / 8);
+				path.push([cx + r * Math.cos(end), cy + r * Math.sin(end), cx + far * Math.cos(mid), cy + far * Math.sin(mid)]);
+			}
+		}
+		if (clockwise) {
+			g.moveTo(path[0][0], path[0][1]);
+			for (i in 1...path.length) {
+				var p = path[i];
+				if (p.length > 2)
+					g.curveTo(p[2], p[3], p[0], p[1]);
+				else
+					g.lineTo(p[0], p[1]);
+			}
+			return;
+		}
+		var i = path.length - 1;
+		g.moveTo(path[i][0], path[i][1]);
+		while (i > 0) {
+			var p = path[i], q = path[i - 1];
+			if (p.length > 2)
+				g.curveTo(p[2], p[3], q[0], q[1]);
+			else
+				g.lineTo(q[0], q[1]);
+			i--;
+		}
+	}
+
+	/** The gradient spans the open card, not the box: grounds under parts match the card at any height. **/
+	function groundFill(g:Graphics, x:Float, y:Float, w:Float, h:Float, e:Float) {
+		var m = new Matrix();
+		m.createGradientBox(wide - 2, span - 2, Math.PI / 2, 1, 1);
+		g.beginGradientFill(GradientType.LINEAR, [TOP, BOTTOM], [1, 1], [0, 255], m);
+		g.drawRoundRect(x, y, w, h, e, e);
 		g.endFill();
-		// radial-gradient(90% 60% at the top left or right corner, accent 24% to transparent 70%)
-		var rx = .9 * (width - 2), ry = .6 * (height - 2), cx = glowRight ? width - 1 : 1;
+		if (classic)
+			return;
+		var rx = .9 * (wide - 2), ry = .6 * (span - 2), cx = glowRight ? wide - 1 : 1;
+		m = new Matrix();
 		m.createGradientBox(2 * rx, 2 * ry, 0, cx - rx, 1 - ry);
 		g.beginGradientFill(GradientType.RADIAL, [accent, accent], [.24, 0], [0, 178], m);
-		g.drawRoundRect(1, 1, width - 2, height - 2, 30, 30);
+		g.drawRoundRect(x, y, w, h, e, e);
 		g.endFill();
+	}
+
+	/** Ground under a translucent part, so it looks as on the opaque card while the card's ground fades. **/
+	function under(x:Float, y:Float, w:Float, h:Float, radius:Float, k:Float = 1) {
+		var s = new Shape();
+		s.alpha = k;
+		groundFill(s.graphics, x, y, w, h, classic ? 0 : 2 * radius);
+		layer.addChild(s);
+	}
+
+	function fading():Float {
+		// The faded ground already lies beneath: k tops it up to 1.1 - through / 2.
+		return late ? (through + .2) / (2 * through) : 1;
+	}
+
+	function inner(x:Float, y:Float, w:Float, h:Float, on:Bool = false) {
+		if (late)
+			under(x, y, w, h, h / 2);
+		button(shape(), x, y, w, h, on);
+	}
+
+	static function mix(a:Int, b:Int, share:Float):Int {
+		var c = 0;
+		for (shift in [16, 8, 0]) {
+			var x = (a >> shift) & 0xff, y = (b >> shift) & 0xff;
+			c |= Std.int(x + (y - x) * share + .5) << shift;
+		}
+		return c;
 	}
 
 	function shape(?filters:Array<BitmapFilter>):Graphics {
@@ -636,10 +743,8 @@ import flash.text.TextFormat;
 		return s.graphics;
 	}
 
-	/** Rounded box, optionally with an inset 1 px line (CSS box-shadow: inset 0 0 0 1px). **/
 	function box(x:Float, y:Float, w:Float, h:Float, radius:Float, colour:Int, alpha:Float, lineAlpha:Float = 0, line:Int = WHITE) {
 		var g = shape();
-		// The classic theme has square corners.
 		var e = classic ? 0 : 2 * radius;
 		g.beginFill(colour, alpha);
 		g.drawRoundRect(x, y, w, h, e, e);
@@ -650,7 +755,6 @@ import flash.text.TextFormat;
 		}
 	}
 
-	/** A pill for what takes a click: lighter at the top with a clear rim, gold while it is on. **/
 	function button(g:Graphics, x:Float, y:Float, w:Float, h:Float, on:Bool = false) {
 		var colour = on ? GOLD : WHITE, e = classic ? 0 : h;
 		var m = new Matrix();
@@ -662,7 +766,6 @@ import flash.text.TextFormat;
 		g.drawRoundRect(x + .5, y + .5, w - 1, h - 1, Math.max(e - 1, 0), Math.max(e - 1, 0));
 	}
 
-	/** Bar with round ends on the chosen sides; a short bar gets flatter ends, as in CSS. **/
 	function capsule(g:Graphics, x:Float, y:Float, w:Float, h:Float, left:Bool, right:Bool) {
 		if (classic)
 			left = right = false;
@@ -685,7 +788,6 @@ import flash.text.TextFormat;
 		}
 	}
 
-	/** The hook of a reached threshold: right and bottom border of a 4 x 8 box, turned by 45deg. **/
 	function check(x:Float, y:Float) {
 		var g = shape();
 		g.lineStyle(2, GREEN, 1, false, LineScaleMode.NORMAL, CapsStyle.SQUARE, JointStyle.MITER);
@@ -694,16 +796,17 @@ import flash.text.TextFormat;
 		g.lineTo(x + 2.83, y - 1.41);
 	}
 
-	/** Pill right-aligned at right, as wide as its label; returns its left edge. **/
-	function pill(value:String, right:Float, y:Float, height:Float, pad:Float, baseline:Float, colour:Int, fill:Int, alpha:Float, lineAlpha:Float):Float {
+	function pill(value:String, x:Float, align:Float, y:Float, height:Float, pad:Float, baseline:Float, colour:Int, fill:Int, alpha:Float, lineAlpha:Float, nested = false):Float {
 		var tf = field(value, 11, colour, LABEL);
-		var left = right - pad - tf.textWidth - pad;
-		box(left, y, right - left, height, height / 2, fill, alpha, lineAlpha);
+		var left = x - align * (pad + tf.textWidth + pad);
+		if (!nested || late)
+			under(left, y, pad + tf.textWidth + pad, height, height / 2);
+		box(left, y, pad + tf.textWidth + pad, height, height / 2, fill, alpha, lineAlpha);
 		place(tf, left + pad, baseline);
 		return left;
 	}
 
-	/** Whether the client's font library draws glyphs here (Scaleform with gfxfontlib.swf). **/
+	/** $FieldFont and $TitleFont come from gfxfontlib.swf, imported by swf.py; without glyphs Inter stays. **/
 	static function client():Bool {
 		if (fontlib == null) {
 			var tf = new TextField();
@@ -731,7 +834,6 @@ import flash.text.TextFormat;
 		return tf;
 	}
 
-	/** Puts the text's left edge (align 0), middle (.5) or right edge (1) at x and its baseline at y. **/
 	function place(tf:TextField, x:Float, y:Float, align:Float = 0):Float {
 		var width = tf.textWidth;
 		// A text field keeps a gutter of 2 px around its text.
@@ -741,7 +843,6 @@ import flash.text.TextFormat;
 		return x - align * width + width;
 	}
 
-	/** Like place for a new text; one wider than max ends with "…". Returns its right edge. **/
 	function text(value:String, size:Float, colour:Int, x:Float, y:Float, align:Float = 0, spacing:Float = 0, max:Float = -1):Float {
 		if (value == null || value == "")
 			return x;
@@ -758,7 +859,6 @@ import flash.text.TextFormat;
 		return text(value, 11, colour == null ? MUTED : colour, x, y, align, LABEL);
 	}
 
-	/** The live dot's ring grows and fades every PERIOD ms (CSS: pulse 1.8s ease-out infinite). **/
 	function pulse() {
 		if (ring == null)
 			return;

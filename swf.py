@@ -1,8 +1,8 @@
 """Compiles the card film card/*.hx with Haxe into resources/gui/flash/marks-of-excellence-calculator/.
 
-The font is Inter SemiBold (Google Font, SIL OFL 1.1) from the Windows font folder or --font.
+The font is Inter SemiBold (Google Font, SIL OFL 1.1) from FONT_FOLDER, a Windows font folder or --font.
 Haxe is not versioned: the folder in HAXE under wotmod-helper/_tools/vendor, or --haxe.
-How to get the tools and change the film: AGENTS.md. Reads sources and font, writes only card.swf.
+Reads sources and font, writes only card.swf.
 """
 import argparse
 import hashlib
@@ -20,34 +20,32 @@ SOURCE = HERE / "card"
 OUT = HERE / "resources" / "gui" / "flash" / "marks-of-excellence-calculator" / "card.swf"
 HAXE = HERE.parents[1] / "wotmod-helper" / "_tools" / "vendor" / "haxe-4.3.7" / "haxe.exe"
 FONT = "Inter-SemiBold.ttf"
-# Inter 3.019: another release changes glyphs and metrics (see AGENTS.md).
+FONT_FOLDER = HERE.parents[1] / "wotmod-helper" / "_tools" / "vendor" / "inter-3.019"
+# Inter 3.019: another release changes glyphs and metrics.
 FONT_SHA256 = "b0b540e69bf6717016e33874670e09acf4bffc2ca3f4c1cf174a4ff696308c65"
-# SWF 11 like the client's films. Haxe names the boot class after the output file, so the file is
-# always card.swf: the same sources give the same bytes.
+# -swf-version 10.2 writes SWF 11 like the client's films.
 OPTIONS = ("-swf-version", "10.2", "-D", "dontWaitStage", "--dce", "full",
            "--macro", "addMetadata('@:build(Root.build())', 'flash.Boot')")
-# An empty import (ImportAssets2) from gfxfontlib.swf binds the client's font library, as in the
-# client's films (e.g. crosshairControls.swf). Card.hx takes $FieldFont and $TitleFont from it for
-# the theme "classic".
+# An empty ImportAssets2 from gfxfontlib.swf, as in the client's films, gives "classic" its fonts.
 FONTLIB = b"gfxfontlib.swf\0\x01\x00\x00\x00"
-# Nominal stage size only: in the game the film covers the screen unscaled and moveTo places the
-# card, so neither place nor size of the card depend on it.
+# Nominal only: the film covers the screen unscaled, and moveTo places the card.
 SIZE = (464, 464)
 
 
 def find_font(path=None):
     if path:
         return Path(path)
-    for folder in (os.environ.get("WINDIR", r"C:\Windows") + r"\Fonts",
+    for folder in (FONT_FOLDER,
+                   os.environ.get("WINDIR", r"C:\Windows") + r"\Fonts",
                    os.environ.get("LOCALAPPDATA", "") + r"\Microsoft\Windows\Fonts"):
         if (Path(folder) / FONT).is_file():
             return Path(folder) / FONT
-    raise ValueError("%s nicht gefunden (Google Fonts, Familie Inter). Pfad mit --font angeben." % FONT)
+    raise ValueError("%s fehlt in %s und im Windows-Schriftordner. Pfad mit --font angeben."
+                     % (FONT, FONT_FOLDER))
 
 
 def import_fontlib(data):
-    """The compressed film with the import of gfxfontlib.swf after its first tags (FileAttributes,
-    SetBackgroundColor, DefineSceneAndFrameLabelData), where the client's films have it."""
+    """Puts the gfxfontlib.swf import after the first tags, where the client's films have it."""
     body = zlib.decompress(data[8:])
     pos = (5 + 4 * (body[0] >> 3) + 7) // 8 + 4
     while True:
@@ -64,9 +62,7 @@ def import_fontlib(data):
 
 
 def compile_card(haxe, font, main="Card", size=SIZE, extra=None, fontlib=True):
-    """Bytes of card.swf from card/*.hx and the font, built in an empty folder. preview.py passes
-    its own main class, stage size and sources ({file name: Haxe source}) and no font library:
-    Ruffle has none to import."""
+    """preview.py passes no font library: Ruffle has none to import."""
     if hashlib.sha256(font.read_bytes()).hexdigest() != FONT_SHA256:
         raise ValueError("%s ist nicht Inter 3.019 (SHA-256 weicht ab)." % font)
     with tempfile.TemporaryDirectory(prefix="moe-card-") as tmp:
@@ -76,6 +72,7 @@ def compile_card(haxe, font, main="Card", size=SIZE, extra=None, fontlib=True):
         shutil.copyfile(font, work / FONT)
         for name, text in (extra or {}).items():
             (work / name).write_text(text, encoding="utf-8")
+        # Haxe names the boot class after the output file: always card.swf gives the same bytes.
         out = work / "card.swf"
         # 50 frames per second like lobby.swf and battle.swf: the folding is smooth.
         header = "swf-header=%d:%d:50:000000" % size
@@ -89,11 +86,12 @@ def compile_card(haxe, font, main="Card", size=SIZE, extra=None, fontlib=True):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
-    parser.add_argument("--font", help="Pfad zu %s (Standard: Windows-Schriftordner)" % FONT)
+    parser.add_argument("--font",
+                        help="Pfad zu %s (Standard: _tools/vendor, sonst Windows-Schriftordner)" % FONT)
     parser.add_argument("--haxe", type=Path, default=HAXE, help="Pfad zu haxe.exe")
     args = parser.parse_args()
     if not args.haxe.is_file():
-        raise ValueError("Haxe fehlt: %s (siehe AGENTS.md)." % args.haxe)
+        raise ValueError("Haxe fehlt: %s. Pfad mit --haxe angeben." % args.haxe)
     data = compile_card(args.haxe, find_font(args.font))
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_bytes(data)

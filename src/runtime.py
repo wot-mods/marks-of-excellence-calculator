@@ -50,35 +50,26 @@ _notes = set()
 
 
 def _once(key, level, msg):
-    # The panel updates every second: report each kind of display result once.
     if key not in _notes:
         _notes.add(key)
         _log(level, msg)
 
 
-# The card is a Scaleform film below the client's gui/flash (card/Card.hx, built by swf.py).
+# A path below the client's gui/flash.
 _SWF = 'marks-of-excellence-calculator/card.swf'
-# Card size at interface scale 1.
-_CARDS = {'garage': (400, 400), 'battle': (300, 139)}
-# Height of the folded garage card, its upper half, and of the garage card that shows its
-# settings (FOLDED and SETTINGS in card/Card.hx). The help's height comes with the scene
-# (infoHigh): it follows the lines of the mod's folder.
-_FOLDED = 206
-_SETTINGS = 272
-# In front of the client's garage (0.5, the wrapper's default) and battle (0.1), behind its bots
-# menu (0.05).
+_CARDS = {'garage': (320, 366), 'battle': (236, 145)}
+# As FOLDED, LIST and SETTINGS in card/Card.hx; the help's height comes as infoHigh.
+_FOLDED = 195
+_LIST = 326
+_SETTINGS = 306
+# In front of the garage (0.5) and the battle (0.1), behind the bots menu (0.05).
 _DEPTH = 0.08
-# Width of the battle minimap per size index at interface scale 1: its map (MAP_SIZE in
-# MinimapSizeConst of the client's battle.swf) and the 18 pixels of its frame of letters and
-# digits. The client puts the map into the screen's bottom right corner
-# (BaseBattlePage.updateMinimapPosition).
+# Width per size index at scale 1: MAP_SIZE in the client's battle.swf plus an 18 px frame.
 _MINIMAP = (228, 278, 328, 408, 508, 628)
-# Space between the battle card and the minimap's frame and the bottom of the screen at scale 1.
 _GAP = 6
 
 
 def _interface_scale():
-    # 1, 2 or 4 (InterfaceScaleManager); without it the card keeps its base size.
     try:
         from skeletons.account_helpers.settings_core import ISettingsCore
         scale = float(dependency.instance(ISettingsCore).interfaceScale.get() or 1.0)
@@ -88,10 +79,7 @@ def _interface_scale():
 
 
 def _minimap_size():
-    """The minimap's size index. The client writes the size it shows back to this setting, also
-    a smaller one than chosen when that does not fit the screen (setAllowedSizeIndex in
-    battle.swf, GlobalSettingsPlugin.applyNewSize in gui/Scaleform/daapi/view/battle/classic/
-    minimap.py)."""
+    """The client writes the size it shows back to this setting, also a smaller one than chosen."""
     try:
         from skeletons.account_helpers.settings_core import ISettingsCore
         index = dependency.instance(ISettingsCore).getSetting('minimapSize')
@@ -103,7 +91,6 @@ def _minimap_size():
 
 
 def _view():
-    """Screen width, height and interface scale."""
     return tuple(GUI.screenResolution()[:2]) + (_interface_scale(),)
 
 
@@ -114,36 +101,22 @@ def _cursor():
 
 
 class Panel(object):
-    """The card as a Scaleform film over the whole screen, set up like the client's crosshair.
-    show() takes a scene from report.py and a place as in config.jsonc. The client draws a film
-    from the screen's top left corner wherever its component is (seen in the game), so the place
-    goes into the film in screen pixels. The film takes no input: mouse() keeps the buttons on the
-    garage card from the client and passes a click on to the film in card pixels.
-    """
+    """The client draws a film from the screen's top left corner wherever its component is: the
+    card's place goes into the film in screen pixels."""
 
     def __init__(self, on_moved, on_set):
         self.on_moved, self.on_set = on_moved, on_set
         self.scene = self.flash = self.card = None
-        # JSON for the film, the last JSON it got and the ticks spent waiting for its card.
         self.payload = self.sent = None
         self.waiting = 0
         self.timer = self.grab = None
-        # Where the card should be (None: beside the minimap), and where fit() puts it to keep it
-        # on the screen.
         self.wanted = self.place = (0.0, 0.0)
-        # The minimap's size index of the layout.
         self.minimap = 0
-        # The card's top left corner in screen pixels and the last one the film got.
         self.spot = self.put = None
-        # Screen width, height and interface scale of the layout; card size in pixels.
         self.view = None
         self.size = (0, 0)
         self.held = False
-        # Garage card unfolded, and the height of its settings or help in the film (0 without):
-        # both set the card's height.
         self.open, self.settings = False, 0
-        # Mouse buttons whose press the card kept from the client, and the card's corner when
-        # the left one went down.
         self.caught = set()
         self.pressed = None
 
@@ -175,10 +148,8 @@ class Panel(object):
             # No input, like the client's crosshair: clicks come through mouse().
             component.wg_inputKeyMode = InputKeyMode.NO_HANDLE
             component.focus = component.moveFocus = False
-            # Size, place and anchors stay as the wrapper sets them for every film of the client:
-            # 2 x 2 in clip space around the middle, the whole screen. Only the depth is ours,
-            # set like the client's before active() adds the film: set later, the card stayed
-            # behind the battle interface.
+            # Only the depth is ours, set before active() adds the film, as the client does: set
+            # later, the card stays behind the battle interface.
             component.position.z = _DEPTH
             flash.movie.backgroundAlpha = 0.0
             flash.movie.scaleMode = SCALEFORM.eMovieScaleMode.NO_SCALE
@@ -214,12 +185,10 @@ class Panel(object):
         width, height, scale = self.view
         wanted = self.wanted
         if wanted is None:
-            # Bottom left of the minimap: right edge at its frame, bottom at the screen's.
             gap = _GAP * scale
             wanted = ((width - _MINIMAP[self.minimap] * scale - gap) / float(width),
                       (height - gap - self.size[1] / 2.0) / float(height))
-        # The whole card stays on the screen. One higher than the screen keeps its middle there,
-        # one wider its right edge.
+        # One larger than the screen keeps its middle or right edge on it.
         right, half = self.size[0] / float(width), self.size[1] / 2.0 / height
         self.place = (min(max(wanted[0], min(right, 1.0)), 1.0),
                       min(max(wanted[1], min(half, 0.5)), max(1.0 - half, 0.5)))
@@ -230,7 +199,6 @@ class Panel(object):
         if self.payload == self.sent and self.spot == self.put:
             return
         if self.card is None:
-            # The film's card, as the client reaches parts of its own films (movie.root.<field>).
             self.card = getattr(getattr(self.flash.movie, 'root', None), 'card', None) or None
             if self.card is None:
                 return  # Not ready yet: tick() tries again.
@@ -246,8 +214,7 @@ class Panel(object):
         _once('film %r' % (args,), 'error', 'Card film: %r' % (args,))
 
     def opened(self, *args):
-        # The film is in this state already: it gets it again only with other news or as a new
-        # film. It reports every change, so a report without a value still means the other state.
+        # The film has this state already, so it is not sent again. No value: the other state.
         current = self.payload == self.sent
         self.open = args[0] in (True, 'true') if args else not self.open
         self.payload = self.data()
@@ -255,8 +222,6 @@ class Panel(object):
             self.sent = self.payload
 
     def viewed(self, *args):
-        # The film shows the settings or the help (second value), or the card's values again: the
-        # card changes its height. settings holds that height, 0 with the values.
         shown = args[0] in (True, 'true') if args else not self.settings
         info = args[1:] and args[1] in (True, 'true')
         self.settings = (self.scene['infoHigh'] if info else _SETTINGS) if shown else 0
@@ -270,10 +235,12 @@ class Panel(object):
     def hit(self, x, y):
         width, height, scale = self.view
         top = self.place[1] - self.size[1] / 2.0 / height
-        # The garage card is as high as it stands: with its settings, folded or open.
+        # The card stands where the taller one with tiles would, so the list does not move it.
         shown = self.size[1]
         if self.scene['card'] == 'garage' and (self.settings or not self.open):
             shown = (self.settings or _FOLDED) * scale
+        elif self.scene['card'] == 'garage' and self.scene['garageView'] == 'list':
+            shown = _LIST * scale
         return (self.place[0] - self.size[0] / float(width) <= x <= self.place[0]
                 and top <= y <= top + shown / height)
 
@@ -282,20 +249,17 @@ class Panel(object):
         return bool(cursor.visible and cursor.active)
 
     def movable(self):
-        return bool(BigWorld.isKeyDown(Keys.KEY_LCONTROL)) and self.pointing()
+        return bool(BigWorld.isKeyDown(Keys.KEY_LCONTROL)
+                    or BigWorld.isKeyDown(Keys.KEY_RCONTROL)) and self.pointing()
 
     def covers(self, x, y):
-        # The drawn garage card under a cursor the user points with. The battle card takes no
-        # clicks: there every button stays with the client.
+        # The battle card takes no clicks: they could be shots.
         return (self.card is not None and self.scene['card'] == 'garage' and self.pointing()
                 and self.hit(x, y))
 
     def mouse(self, event):
-        """A mouse button on its way to the client's interface. True keeps it from the client:
-        a press on the garage card and the release that follows it, wherever that comes. So what
-        lies behind the card is not clicked with it, and a button pressed beside the card ends
-        with the client. A left click that did not drag the card goes to the film in card
-        pixels."""
+        """True keeps the button from the client: nothing behind the card is clicked with it, and
+        a press beside the card still ends with the client."""
         key = event.key
         if event.isRepeatedEvent():
             return key in self.caught
@@ -326,15 +290,12 @@ class Panel(object):
                     self.wanted = (x + self.grab[0], y + self.grab[1])
                 else:
                     grab, self.grab = self.grab, None
-                    # A press that left the card on its pixel was a click, not a new place: the
-                    # card keeps the one it had, such as beside the minimap.
+                    # Not moved: a click, so the card keeps its place, e.g. beside the minimap.
                     if self.spot != grab[2]:
                         self.on_moved(self.place)
                     else:
                         self.wanted = grab[3]
             elif held and not self.held and self.movable() and self.hit(x, y):
-                # The cursor's distance to the place, the corner the drag started from and the
-                # place wanted before.
                 self.grab = (self.place[0] - x, self.place[1] - y, self.spot, self.wanted)
             self.held = held
             if _view() != self.view or self.wanted is None and _minimap_size() != self.minimap:
@@ -344,7 +305,6 @@ class Panel(object):
                     self.fit()
                 self.send()
             if self.card is None and self.grab is None:
-                # Still no card after 3 s: the film did not start (see AGENTS.md).
                 # A drag ticks every frame and does not count.
                 self.waiting += 1
                 if self.waiting == 30:

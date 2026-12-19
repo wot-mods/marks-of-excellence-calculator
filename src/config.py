@@ -1,8 +1,6 @@
 # -*- coding: utf-8 -*-
-DEFAULT_JSON = b'{"garagePosition": [0.81, 0.57], "battlePosition": null, "transparency": 10, "garageAlwaysOpen": false, "theme": "classic", "infoKey": "KEY_NUMPAD3", "applicationId": "YOUR_APPLICATION_ID", "thresholdUrls": ["https://api.worldoftanks.{realm}/wot/tanks/mastery/?application_id={applicationId}&distribution=damage&percentile=20,40,55,65,75,85,95,100"], "logLevel": "error"}'
-# Thresholds per region from mastery_fallback.json ({"eu": <answer of wot/tanks/mastery>, ...}),
-# embedded by build.py only with <masteryFallback>true</masteryFallback> in meta.xml; empty here.
-# The mod shows them until the API answers.
+DEFAULT_JSON = b'{"garagePosition": [0.81, 0.57], "battlePosition": null, "transparency": 10, "garageAlwaysOpen": false, "theme": "classic", "garageView": "tiles", "infoKey": "KEY_NUMPAD3", "applicationId": "YOUR_APPLICATION_ID", "thresholdUrls": ["https://api.worldoftanks.{realm}/wot/tanks/mastery/?application_id={applicationId}&distribution=damage&percentile=20,40,55,65,75,85,95,100"], "logLevel": "error"}'
+# build.py embeds mastery_fallback.json here only with <masteryFallback>true</masteryFallback>.
 FALLBACK_JSON = b''
 import base64
 import json
@@ -24,19 +22,15 @@ def _parse_config(raw):
 
 
 def _plain_id(value):
-    """applicationId in config.jsonc is encoded, ROT47 and then Base64, so that the plain ID
-    stands in no source file. Empty stays empty."""
     text = base64.b64decode(str(value)).decode('ascii') if value else ''
     return ''.join(chr(33 + (ord(c) - 33 + 47) % 94) for c in text)
 
 
 def _validate_config(data):
-    # Build.py execs this function and _plain_id in isolation via AST, so they use only json, re
-    # and base64.
+    # build.py runs this, _parse_config and _plain_id alone: use only json, re and base64.
     text = (str, type(u''))
     for name in ('garagePosition', 'battlePosition'):
         place = data[name]
-        # null: the battle card stands bottom left of the minimap, whatever its size.
         if name == 'battlePosition' and place is None:
             continue
         if (not isinstance(place, list) or len(place) != 2
@@ -49,6 +43,8 @@ def _validate_config(data):
         raise ValueError('garageAlwaysOpen')
     if data['theme'] not in ('modern', 'classic'):
         raise ValueError('theme')
+    if data['garageView'] not in ('tiles', 'list'):
+        raise ValueError('garageView')
     key = data['infoKey']
     if not isinstance(key, text) or not re.match(r'KEY_[A-Z0-9_]+\Z', key):
         raise ValueError('infoKey')
@@ -80,7 +76,6 @@ def _config_path(name):
 
 
 def _data_folder():
-    """The mod's folder as text, for the help: there the user finds what to back up."""
     folder = os.path.dirname(_config_path('display.json'))
     if isinstance(folder, bytes):
         # The client's Python 2 gives the working folder as bytes.
@@ -89,7 +84,6 @@ def _data_folder():
 
 
 def load_config():
-    """Overlay an optional local file. Never write to the user's settings."""
     defaults = _validate_config(_parse_config(DEFAULT_JSON))
     try:
         with open(_config_path('marks-of-excellence-calculator.jsonc'), 'rb') as stream:
@@ -110,10 +104,9 @@ def load_config():
     return defaults
 
 
-# What the game itself sets: dragged places and the settings behind the card's wheel.
-SAVED_KEYS = ('garagePosition', 'battlePosition', 'transparency', 'garageAlwaysOpen', 'theme')
-# The file that holds them, and its former name: read while the new one is missing, so nothing
-# set before is lost. The next save writes the new one.
+SAVED_KEYS = ('garagePosition', 'battlePosition', 'transparency', 'garageAlwaysOpen', 'theme',
+              'garageView')
+# positions.json is the former name: still read while display.json is missing.
 _SAVED = ('display.json', 'positions.json')
 
 
@@ -128,8 +121,6 @@ def _read_saved():
 
 
 def load_saved(cfg):
-    """Places dragged and settings chosen in the game take precedence over config.jsonc. Returns
-    the config and the keys taken from display.json."""
     try:
         saved = json.loads(_read_saved().decode('utf-8-sig'))
         data = dict(cfg)

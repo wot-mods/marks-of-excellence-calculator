@@ -19,10 +19,6 @@ def _round(value, digits=0):
 
 
 def interpolate(points, target):
-    """Read target off the polyline through the points sorted by key, from key 0 (value 0 unless given).
-
-    A point returns its own value; past the last point the last value holds.
-    """
     corners = dict(points)
     corners.setdefault(0, 0)
     if target in corners:
@@ -67,22 +63,19 @@ def next_mark(rating):
 
 
 def parse_thresholds(body):
-    """wot/tanks/mastery of the Wargaming.net Public API:
-    {"status": "ok", "data": {"distribution": {"<intCD>": {"20": damage, ...}}, "updated_at": t}}
-    An error answer raises its message (e.g. INVALID_APPLICATION_ID) for the log."""
+    """Answer of wot/tanks/mastery: {"status": "ok", "data": {"distribution": {"<intCD>":
+    {"20": damage, ...}}}}. An error answer raises its message for the log."""
     if len(body) > LIMITS_MAX_BYTES:
         raise ValueError('answer exceeds %d bytes' % LIMITS_MAX_BYTES)
     return answer_thresholds(json.loads(body))
 
 
 def fallback_thresholds(realm):
-    """The region's thresholds in FALLBACK_JSON, the answers build.py packed in."""
     data = json.loads(FALLBACK_JSON) if FALLBACK_JSON else {}
     return answer_thresholds(data.get(realm)) if isinstance(data, dict) else {}
 
 
 def answer_thresholds(data):
-    """{intCD: {percent: damage}} from a decoded answer of wot/tanks/mastery."""
     if not isinstance(data, dict):
         return {}
     if data.get('status') == 'error' and isinstance(data.get('error'), dict):
@@ -98,8 +91,7 @@ def answer_thresholds(data):
             limits = dict((int(k), v) for k, v in marks.items())
         except (TypeError, ValueError, AttributeError, OverflowError):
             continue
-        # The API promises no whole numbers: damage is cut to whole points. Zero, unordered or
-        # non-numeric damage would turn into nonsense percentages.
+        # The API promises no whole numbers; zero, unordered or non-numeric damage gives nonsense.
         if not all(type(v) in (int, float) and 0 < v < float('inf') for v in limits.values()):
             continue
         limits = dict((k, int(v)) for k, v in limits.items())
